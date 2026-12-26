@@ -1,0 +1,36 @@
+[versions]
+# 与 AndroidToolkit（v0.1.0 基线）同代：AGP 8.11.1 / Kotlin 2.2.0 / compileSdk 36。
+# 独立仓按 ADR_002 D5 每月集中升级一次，不跟 Toolkit 的 main 漂移。
+agp = "8.11.1"
+kotlin = "2.2.0"
+compileSdk = "36"
+minSdk = "23"
+
+coreKtx = "1.10.1"
+activity = "1.8.0"
+composeBom = "2024.10.00"
+kotlinxCoroutines = "1.9.0"
+# media3：1.11.x 与 compileSdk 36 / Kotlin 2.2.0 同代；M1 再加 transformer / effect
+media3 = "1.11.1"
+junit = "4.13.2"
+ktlintGradle = "12.1.2"
+detekt = "1.23.8"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activity" }
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinxCoroutines" }
+androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+androidx-media3-session = { group = "androidx.media3", name = "media3-session", version.ref = "media3" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintGradle" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }

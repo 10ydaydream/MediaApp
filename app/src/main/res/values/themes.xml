@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        用平台 Material 主题而不是 AppCompat/Material Components：
+        界面完全由 Compose 绘制，这一层只决定窗口背景与有没有 ActionBar。
+        少一个依赖，也少一处主题属性不兼容的可能。
+    -->
+    <style name="Theme.MediaApp" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">?android:attr/colorBackground</item>
+    </style>
+</resources>

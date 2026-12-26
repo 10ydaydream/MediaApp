@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # 与 scripts/check.sh 同口径：无设备、不需要签名/真机
+      - name: Unit tests + quality gate
+        run: ./gradlew :app:testDebugUnitTest :app:ktlintCheck :app:detekt --no-daemon
+
+      - name: Debug build
+        run: ./gradlew :app:assembleDebug --no-daemon

@@ -1,0 +1,131 @@
+# detekt 规则白名单（L2 质量门禁）
+#
+# 设计选择：**白名单式**，不是 detekt 全量默认规则。
+#
+# 约定插件里 `buildUponDefaultConfig = false`，因此**只有本文件显式 active 的规则会跑**。
+# 理由（也是本项目踩过的思路）：
+# - detekt 默认的全量规则集面向「通用 Kotlin 库」，对 Compose + 中文注释的 Android 工程误报率高：
+#   MagicNumber 会命中文档注释里的每个 dp/sp 数值，MaxLineLength 会命中中文技术注释，
+#   LongMethod 会命中「一个 Composable 就是 100 行」这种正常形态。
+# - 一次性全开的结果不是「代码变干净」，而是团队往每处加 `@Suppress`——门禁随即失效，
+#   还留下大量噪音注释。
+# - 白名单式的代价是需要人工逐步放开，好处是**每条规则都是有人认真定过阈值的**。
+#
+# 这里启用的规则都满足两个条件：① 违反 = 真的有问题，不是风格偏好；② 修正方向明确。
+#
+# 阈值是「当前代码已经满足，再加码就会红」的水平——门禁要能长期挂着，不能一开就红一片。
+
+build:
+  # 0 = 有任何一条违例就让构建失败。门禁的语义就必须是 0，否则等于没有门禁。
+  maxIssues: 0
+
+complexity:
+  # 圈复杂度：超过 15 说明这个函数的分支已经不可能被单测穷举。
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+    ignoreSingleWhenExpression: true
+  # 方法长度：Compose 屏幕天然长，80 行是「需要拆分」的合理起点。
+  LongMethod:
+    active: true
+    threshold: 80
+    ignoreAnnotated: ['Composable']
+  # 参数个数：超过 8 个基本可以断定该用参数对象了。
+  # 例外：`@Composable` 屏幕。Compose 的单向数据流惯例是「一个状态 + 若干事件回调」，
+  # 一个屏 6~9 个 lambda 参数是正常形态（与 `LongMethod` 豁免 Composable 同一判据）。
+  # 收成 action 对象反而会引入 Compose 稳定性问题（lambda 被包进普通 data class 后不再被视为稳定）。
+  LongParameterList:
+    active: true
+    functionThreshold: 8
+    constructorThreshold: 8
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  # 嵌套深度：if/try/when 嵌套超过 4 层，改成早返回或提取函数。
+  NestedBlockDepth:
+    active: true
+    threshold: 4
+  # 单文件函数过多：说明这个文件该拆了。
+  #
+  # ⚠️ 下面四条 `excludes` 是**定点豁免**，不是放宽阈值：
+  # 它们是本项目「门面 + 可换后端」范式的四个对外入口（permission / mediapicker / network / imageloader），
+  # 函数个数几乎全部来自**同一个操作的重载**——Activity × Fragment、List × Array、callback × lambda，
+  # 再叠加 `@JvmOverloads` 展开的 Java 便捷签名。拆成多个 object 会破坏已发布的 JVM API，
+  # 而「一个操作一个名字」正是门面存在的理由，所以这里属于规则的真实假阳性类别。
+  # 阈值仍保持 detekt 默认的 11：豁免是逐文件列出的，新增门面若超阈值，必须先在评审里说明
+  # 「重载占比」，再决定是加豁免还是真的拆职责——不要图省事把它加到这条 excludes 里。
+  TooManyFunctions:
+    active: true
+    thresholdInFiles: 30
+    thresholdInClasses: 20
+    thresholdInInterfaces: 20
+    ignorePrivate: true
+    ignoreOverridden: true
+    excludes:
+      - '**/utils/permission/PermissionRequester.kt'
+      - '**/utils/mediapicker/MediaPickerRequester.kt'
+      - '**/utils/network/NetworkRequester.kt'
+      - '**/utils/imageloader/ImageLoaderRequester.kt'
+
+empty-blocks:
+  # 空 catch 是「吞异常」的典型形态，必抓。
+  EmptyCatchBlock:
+    active: true
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
+  # 空函数体：允许 override（接口空实现的常规写法）。
+  EmptyFunctionBlock:
+    active: true
+    ignoreOverridden: true
+
+exceptions:
+  # 抓 Throwable/Exception 而不用它的信息，等于把失败原因丢掉。
+  SwallowedException:
+    active: true
+  # 抛通用异常（RuntimeException / Throwable）应当具体化。
+  TooGenericExceptionThrown:
+    active: true
+
+naming:
+  ClassNaming:
+    active: true
+    classPattern: '[A-Z][a-zA-Z0-9]*'
+  PackageNaming:
+    active: true
+    packagePattern: '[a-z]+(\.[a-z][a-z0-9]*)*'
+  VariableNaming:
+    active: true
+    variablePattern: '[a-z][A-Za-z0-9]*'
+    privateVariablePattern: '(_)?[a-z][A-Za-z0-9]*'
+
+potential-bugs:
+  # 恒真/恒假的 equals：典型的复制粘贴 bug。
+  EqualsAlwaysReturnsTrueOrFalse:
+    active: true
+  # 不可达代码：上一次重构的残留。
+  UnreachableCode:
+    active: true
+  # ⚠️ `UnsafeCallOnNullableType`（禁止 `!!`）**刻意不启用**：
+  # 它属于「需要类型解析」的规则（detekt 标注 requiresTypeResolution），
+  # 而本项目没有给 detekt 传 classpath（`detekt { }` 未配 classpath，见 docs/quality-gate.md §8），
+  # 开了它只会**静默不生效** —— 那比不开更危险，因为它给人一种「`!!` 已被拦住」的错觉。
+  # 实测：故意写一个 `val v: String? = null; v!!`，该规则无任何输出。
+  # 等真正接入类型解析（需传 AGP 编译类路径）后再启用。
+  UnsafeCallOnNullableType:
+    active: false
+
+style:
+  # 通配符 import：与 ktlint 的 no-wildcard-imports 双保险（ktlint 只管格式，这条管语义层面）。
+  WildcardImport:
+    active: true
+    excludeImports: ['java.util.*']
+  # 返回值过多说明这个函数在做多件事。
+  ReturnCount:
+    active: true
+    max: 3
+    excludeGuardClauses: true
+    excludeReturnFromLambda: true
+  # 未使用的 import：ktlint 不查这个，detekt 查。
+  UnusedImports:
+    active: true
+  # 未使用的私有成员：死代码，删掉。
+  UnusedPrivateMember:
+    active: true

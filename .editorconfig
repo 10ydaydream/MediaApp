@@ -1,0 +1,34 @@
+# 统一代码风格真源（IDE / ktlint 命令行 / CI 三方共用同一份）。
+#
+# 为什么放在仓库根而不是写进 Gradle 脚本：
+# IntelliJ / Android Studio 只认 `.editorconfig`，ktlint 也优先读它。写在这里，
+# 「IDE 里看起来合规」与「门禁判定合规」才是同一套规则，不会出现保存即违规的割裂。
+#
+# `android_studio` 风格是 ktlint 专为 Android 工程提供的宽松档：
+# - 不要求 trailing comma（官方档 ktlint_official 强制，会与 Compose 参数换行习惯冲突）；
+# - 不做 KDoc 硬换行（中文长句硬换行会变成一堆碎片，可读性反而更差）；
+# - 函数命名不强制小驼峰 —— Compose 的 `@Composable` 函数按约定必须 PascalCase。
+# 这三条正是 Android 项目切换到 ktlint_official 时最常见的误报来源。
+root = true
+
+[*.{kt,kts}]
+ktlint_code_style = android_studio
+max_line_length = 120
+indent_style = space
+indent_size = 4
+
+# 尾逗号：**要求保留**（与仓库既有风格一致）。
+# `android_studio` 档默认不允许尾逗号，会把存量代码里的尾逗号全部删掉（44 条违例里 22 条是它），
+# 制造大片纯格式 diff。改成允许后，规则方向反转为「多行声明/调用缺尾逗号时报错」，
+# 与项目一直以来的写法对齐，也顺带省掉「加一行参数就多一行 diff」的常见噪音。
+ij_kotlin_allow_trailing_comma = true
+ij_kotlin_allow_trailing_comma_on_call_site = true
+
+# Compose 函数按约定 PascalCase，ktlint 的 function-naming 规则不该报错。
+ktlint_function_naming_ignore_when_annotated_with = Composable
+
+# 关闭 property-naming：Kotlin 官方风格要求「私有支撑属性用 `_` 前缀」
+# （`private val _state` + `val uiState = _state.asStateFlow()`），
+# 而该规则的正则硬编码为 `[a-z][a-zA-Z0-9]*`，不接受前导下划线，且不可配置。
+# 这是规则与官方风格的真实冲突，不是本项目「不想改」——按 MVI 惯例改掉 `_state` 反而降低可读性。
+ktlint_standard_property-naming = disabled
