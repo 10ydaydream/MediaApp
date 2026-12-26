@@ -18,6 +18,7 @@ Android 音视频练手项目：**图像处理 + 音频 → 视频**（图片序
 | **M6** | 性能、稳定性与交付（R8、指标基线、证据表） | 计划中 |
 
 **M0 证据**：`:app:assembleDebug` 通过（debug APK 13.1 MB）；16 个 JVM 单测全绿；`ktlintCheck` / `detekt` 0 问题。真机播放/后台/通知栏验收项沿用旧 M0 清单，待在真机确认。
+逐项对照清单（自动门禁 + 静态核对 + 真机勾选 + 结果记录表）：[docs/m0-acceptance-checklist.md](docs/m0-acceptance-checklist.md)。
 
 ## 快速开始
 
@@ -46,6 +47,7 @@ app/                              单模块 Android 应用（包名 com.daydream
 ├── build.gradle.kts              独立构建配置 + ktlint/detekt 门禁
 config/detekt/detekt.yml          detekt 白名单规则（与 AndroidToolkit 同源）
 docs/practice-plan.md             实践计划（目标、岗位依据、里程碑、验收、排期）
+docs/m0-acceptance-checklist.md   M0 验收对照清单（A 自动门禁 / B 静态核对 / C 真机勾选 / D 结果表）
 ```
 
 **后续新增（按计划）**：`pipeline/`（M1 导出）、`image/`（M2）、`timeline/`（M3）、`audio/`（M4）、`camera/` 或 `render/`（M5）、`docs/evidence/`（各里程碑数据）。

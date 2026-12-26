@@ -108,6 +108,7 @@
 - 包名 `com.daydreaminger.mediaapp`，应用名 `MediaApp`；独立构建配置（不依赖 Toolkit convention 插件）；`ktlint` + `detekt` 从第一天接入。
 - **证据**：`:app:assembleDebug` 通过（debug APK 13.1 MB）；16 个 JVM 单测全绿（`QueueNavigatorTest` 10 + `MusicFormatTest` 6）；`ktlintCheck` / `detekt` 0 问题。
 - **待真机确认（沿用旧 M0 未完成项）**：实际出声、切后台持续播放、通知栏/锁屏控制、耳机拔出暂停。
+- **对照清单**：[`docs/m0-acceptance-checklist.md`](./m0-acceptance-checklist.md)（A 自动门禁已勾、B 静态核对已勾、C 真机待逐项勾选）。
 
 ### M1 · 最小合成导出：图片序列 + 音频 → MP4（1–2 周，约 6–8h）
 
