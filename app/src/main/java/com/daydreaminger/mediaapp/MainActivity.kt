@@ -21,8 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import com.daydreaminger.mediaapp.pipeline.SpikeRunner
 import com.daydreaminger.mediaapp.playback.PlaybackConnection
 import com.daydreaminger.mediaapp.ui.MusicScreen
+
+/** M1 图片输入 spike 的触发 extra（见 docs/notes/m1-transformer-spike.md）；M1 正式阶段由导出页入口替代。 */
+private const val EXTRA_M1_SPIKE_MODE = "m1_spike_mode"
 
 /**
  * 唯一的界面入口。
@@ -44,6 +48,15 @@ class MainActivity : ComponentActivity() {
                 colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
             ) {
                 val context = LocalContext.current
+
+                // M1 spike 触发钩子（0.5 天 API 验证用）：先 force-stop 再
+                // `adb shell am start -n com.daydreaminger.mediaapp/.MainActivity --es m1_spike_mode export`；
+                // 没有 extra 时完全不触发，M0 行为不变。见 docs/notes/m1-transformer-spike.md §7。
+                val spikeMode = remember { intent?.getStringExtra(EXTRA_M1_SPIKE_MODE) }
+                if (spikeMode != null) {
+                    LaunchedEffect(spikeMode) { SpikeRunner.run(context, spikeMode) }
+                }
+
                 val connection = remember { PlaybackConnection(context) }
                 LaunchedEffect(connection) {
                     connection.start()

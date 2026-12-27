@@ -1,0 +1,82 @@
+===== M1 spike 2026-12-27 13:57:12 mode=export =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav exists=true looping=false cancelAfterMs=null
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-export-1798351032423.mp4
+specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+outcome=Completed elapsed=2778ms
+  approxDurationMs=11966
+  fileSizeBytes=602405
+  video=video/avc 320x240
+  videoFrames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050
+  audioChannels=1 encoder=c2.android.aac.encoder
+outputExists=true size=602405
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 320x240 sampleRate=0 channels=0
+  frame@2000ms argb=0xffe70000 color=red
+  frame@6000ms argb=0xff10ff08 color=green
+  frame@10000ms argb=0xff0000ef color=blue
+frameOrder expected=[red, green, blue] actual=[red, green, blue] match=true
+exportsDir=[spike-export-1798351032423.mp4:602405]
+===== M1 spike 2026-12-27 13:59:44 mode=loop =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-a4.wav exists=true looping=true cancelAfterMs=null
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-loop-1798351184700.mp4
+specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+outcome=Completed elapsed=3073ms
+  approxDurationMs=11966
+  fileSizeBytes=602405
+  video=video/avc 320x240
+  videoFrames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050
+  audioChannels=1 encoder=c2.android.aac.encoder
+outputExists=true size=602405
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 320x240 sampleRate=0 channels=0
+  frame@2000ms argb=0xffe70000 color=red
+  frame@6000ms argb=0xff10ff08 color=green
+  frame@10000ms argb=0xff0000ef color=blue
+frameOrder expected=[red, green, blue] actual=[red, green, blue] match=true
+exportsDir=[spike-export-1798351032423.mp4:602405, spike-loop-1798351184700.mp4:602405, spike-report.txt:1061]
+===== M1 spike 2026-12-27 15:03:31 mode=error =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=missing-audio.wav exists=false looping=false cancelAfterMs=null
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-error-1798355011456.mp4
+specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+outcome=Failed elapsed=231ms code=2005/ERROR_CODE_IO_FILE_NOT_FOUND
+  message=Asset loader error
+  partialSize=-1
+  partialApproxMs=-9223372036854775807
+outputExists=false size=0
+exportsDir=[spike-export-1798351032423.mp4:602405, spike-loop-1798351184700.mp4:602405, spike-report.txt:2177]
+===== M1 spike 2026-12-27 15:13:08 mode=cancel =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav exists=true looping=false cancelAfterMs=300
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-cancel-1798355588421.mp4
+specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+outcome=NoCallback elapsed=15014ms（超时内没有 onCompleted / onError）
+outputExists=true size=0
+exportsDir=[spike-cancel-1798355588421.mp4:0, spike-export-1798351032423.mp4:602405, spike-loop-1798351184700.mp4:602405, spike-report.txt:2796]
+===== M1 spike 2026-12-27 15:14:53 mode=export =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav exists=true looping=false cancelAfterMs=null
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-export-1798355693221.mp4
+specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+outcome=Completed elapsed=1703ms
+  approxDurationMs=11966
+  fileSizeBytes=602405
+  video=video/avc 320x240
+  videoFrames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050
+  audioChannels=1 encoder=c2.android.aac.encoder
+outputExists=true size=602405
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 320x240 sampleRate=0 channels=0
+  frame@2000ms argb=0xffe70000 color=red
+  frame@6000ms argb=0xff10ff08 color=green
+  frame@10000ms argb=0xff0000ef color=blue
+frameOrder expected=[red, green, blue] actual=[red, green, blue] match=true
+exportsDir=[spike-cancel-1798355588421.mp4:0, spike-export-1798351032423.mp4:602405, spike-export-1798355693221.mp4:602405, spike-loop-1798351184700.mp4:602405, spike-report.txt:3367]

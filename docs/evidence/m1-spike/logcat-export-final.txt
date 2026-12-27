@@ -1,0 +1,29 @@
+--------- beginning of main
+--------- beginning of system
+12-27 15:14:53.615 10208 10208 D M1Spike : progress state=AVAILABLE value=32
+12-27 15:14:53.915 10208 10208 D M1Spike : progress state=AVAILABLE value=43
+12-27 15:14:54.215 10208 10208 D M1Spike : progress state=AVAILABLE value=70
+12-27 15:14:54.515 10208 10208 D M1Spike : progress state=AVAILABLE value=91
+12-27 15:14:54.816 10208 10208 D M1Spike : progress state=AVAILABLE value=99
+12-27 15:14:54.931 10208 10208 I M1Spike : onCompleted elapsed=1703ms approxMs=11966 size=602405
+12-27 15:14:55.229 10208 10208 I M1Spike : ===== M1 spike 2026-12-27 15:14:53 mode=export =====
+12-27 15:14:55.229 10208 10208 I M1Spike : device=HUAWEI PCT-AL10, Android 10, API 29
+12-27 15:14:55.229 10208 10208 I M1Spike : audio=demo-e5.wav exists=true looping=false cancelAfterMs=null
+12-27 15:14:55.230 10208 10208 I M1Spike : output=/data/user/0/com.daydreaminger.mediaapp/files/exports/spike-export-1798355693221.mp4
+12-27 15:14:55.230 10208 10208 I M1Spike : specs=[red:4000ms, green:4000ms, blue:4000ms] totalMs=12000 frameRate=30
+12-27 15:14:55.230 10208 10208 I M1Spike : outcome=Completed elapsed=1703ms
+12-27 15:14:55.230 10208 10208 I M1Spike :   approxDurationMs=11966
+12-27 15:14:55.230 10208 10208 I M1Spike :   fileSizeBytes=602405
+12-27 15:14:55.230 10208 10208 I M1Spike :   video=video/avc 320x240
+12-27 15:14:55.230 10208 10208 I M1Spike :   videoFrames=360 encoder=OMX.hisi.video.encoder.avc
+12-27 15:14:55.230 10208 10208 I M1Spike :   audio=audio/mp4a-latm sampleRate=22050
+12-27 15:14:55.230 10208 10208 I M1Spike :   audioChannels=1 encoder=c2.android.aac.encoder
+12-27 15:14:55.231 10208 10208 I M1Spike : outputExists=true size=602405
+12-27 15:14:55.231 10208 10208 I M1Spike : probe.containerDurationMs=12000 tracks=2
+12-27 15:14:55.231 10208 10208 I M1Spike :   track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+12-27 15:14:55.231 10208 10208 I M1Spike :   track[1] mime=video/avc durationUs=12000000 320x240 sampleRate=0 channels=0
+12-27 15:14:55.231 10208 10208 I M1Spike :   frame@2000ms argb=0xffe70000 color=red
+12-27 15:14:55.232 10208 10208 I M1Spike :   frame@6000ms argb=0xff10ff08 color=green
+12-27 15:14:55.232 10208 10208 I M1Spike :   frame@10000ms argb=0xff0000ef color=blue
+12-27 15:14:55.232 10208 10208 I M1Spike : frameOrder expected=[red, green, blue] actual=[red, green, blue] match=true
+12-27 15:14:55.232 10208 10208 I M1Spike : exportsDir=[spike-cancel-1798355588421.mp4:0, spike-export-1798351032423.mp4:602405, spike-export-1798355693221.mp4:602405, spike-loop-1798351184700.mp4:602405, spike-report.txt:3367]

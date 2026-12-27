@@ -1,0 +1,12 @@
+files/exports/:
+total 1188
+-rw------- 1 u0_a239 u0_a239      0 2026-12-27 15:13 spike-cancel-1798355588421.mp4
+-rw------- 1 u0_a239 u0_a239 602405 2026-12-27 13:57 spike-export-1798351032423.mp4
+-rw------- 1 u0_a239 u0_a239 602405 2026-12-27 13:59 spike-loop-1798351184700.mp4
+-rw------- 1 u0_a239 u0_a239   3367 2026-12-27 15:13 spike-report.txt
+
+files/spike-stills/:
+total 12
+-rw------- 1 u0_a239 u0_a239 895 2026-12-27 13:57 still-0-red.png
+-rw------- 1 u0_a239 u0_a239 895 2026-12-27 13:57 still-1-green.png
+-rw------- 1 u0_a239 u0_a239 895 2026-12-27 13:57 still-2-blue.png

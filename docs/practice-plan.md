@@ -61,6 +61,13 @@
 
 - `Composition` 目前**不支持视频/音频轨道的交叉淡入淡出**（官方文档「当前限制」）→ M3 转场先用「叠加层 + 遮罩/短叠化素材」或仅支持硬切，并在文档里标明，不假装支持。
 - 输入格式与目标格式一致时 Transformer 自动走转封装（transmux），不重新编码 → M2 对比「转封装 vs 重编码」的耗时与画质。
+
+**1.11.1 实测校准（2026-12-27，spike 结论，详见 [`docs/notes/m1-transformer-spike.md`](./notes/m1-transformer-spike.md)）**：
+
+- 图片项 = `MediaItem.Builder().setImageDurationMs(ms)` + `EditedMediaItem.Builder(item).setFrameRate(fps)`；`EditedMediaItemSequence.withVideoFrom(List)` 串图片、`withAudioFrom(List)` 配音频（`buildUpon().setIsLooping(true)` **实测生效**：6s 音频铺满 12s 视频）。
+- 导出为 `video/avc` + `audio/mp4a-latm`（`Transformer.Builder(...).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)`）；`Transformer` 在主线程构造与 `start`。
+- `ExportResult.approximateDurationMs` 是**约值**（实测 11966，容器/视频轨 12000）；`durationMs` 已 `@Deprecated`；失败回调里的 `ExportResult` 是未初始化值（-1 / `Long.MIN_VALUE`），不可直接展示。
+- `cancel()` **不触发** `onCompleted` / `onError`，且会留下 0 字节输出文件；`getProgress` 在取消后返回 `NOT_STARTED` 且 `holder.progress` 是陈旧值。
 - 图片输入的时长与帧率由 `setImageDurationMs` / `setFrameRate` 决定，`EditedMediaItem` 的 duration 不要另行硬设（图片场景由 MediaItem 图像时长决定）。
 - Media3 部分 `with*` 是不可变方法（返回新实例，原对象不变）→ 编码时以 1.11.x 实际签名为准，设置后做一次导出冒烟验证。
 
@@ -88,13 +95,13 @@
 | **CameraX（M5 可选）** | `VideoCapture` + `Recorder` 是最短的「拍摄素材进时间线」路径；`ImageCapture` 拍图同理 | `Camera2`：仅 M5 需要多摄/手动控制时再对照 |
 | **FFmpeg**：暂不引入 | NDK 构建、体积与合规评估成本高；先官方栈保交付 | 岗位要求明确时（§7）用命令行/NDK spike 对照，不进入主线依赖 |
 
-**新增依赖说明**（M1 时加入 `gradle/libs.versions.toml`）：
+**新增依赖说明**（`media3-transformer` 已于 2026-12-27 spike 加入 `gradle/libs.versions.toml`，见 [`docs/notes/m1-transformer-spike.md`](./notes/m1-transformer-spike.md) §2）：
 
-| 依赖 | 现有为什么不够 | 收益 |
-| --- | --- | --- |
-| `androidx.media3:media3-transformer` | M0 只有 ExoPlayer + Session，只能播放不能编辑/导出 | 图片输入、`Composition` 合成、`Transformer.start()` 导出、进度与 `ExportResult` |
-| `androidx.media3:media3-effect` | 无图像滤镜/变换/叠加能力 | 缩放旋转、裁剪、文字/贴图叠加、自定义 `GlEffect`、音频处理 |
-| （M4 按需）`media3-common` 已在传递依赖 | — | `AudioProcessor`、`ColorInfo` 等基础类型 |
+| 依赖 | 现有为什么不够 | 收益 | 状态（2026-12-27） |
+| --- | --- | --- | --- |
+| `androidx.media3:media3-transformer` | M0 只有 ExoPlayer + Session，只能播放不能编辑/导出 | 图片输入、`Composition` 合成、`Transformer.start()` 导出、进度与 `ExportResult` | **已加入**（1.11.1，Apache-2.0，ABI 无关）；仅 1 行 `version.ref = "media3"`，未升级既有组件 |
+| `androidx.media3:media3-effect` | 无图像滤镜/变换/叠加能力 | 缩放旋转、裁剪、文字/贴图叠加、自定义 `GlEffect`、音频处理 | **未显式声明**：当前随 `media3-transformer` 传递引入；M2 用其浅层 API 时再在 `libs.versions.toml` 显式登记 |
+| （M4 按需）`media3-common` 已在传递依赖 | — | `AudioProcessor`、`ColorInfo` 等基础类型 | 传递依赖，M1 已用到 `MediaItem` / `MimeTypes` |
 
 **版本纪律**：与 Toolkit v0.1.0 基线同代（AGP 8.11.1 / Kotlin 2.2.0 / compileSdk 36 / media3 1.11.x）；依赖只在本仓 `gradle/libs.versions.toml` 固定，不跟 Toolkit main 漂移；如需 Toolkit 能力（`KvStore` / `FeatureFlag` / `xlog` 等），按 AndroidToolkit ADR_002 D3 通过 JitPack tag 引入，当前 M0 无此依赖。
 
@@ -119,12 +126,16 @@
 - 输入素材：运行时生成 4 张测试图（纯色 / 水平渐变 / 棋盘格 / 带文字的图），沿用 M0 `ToneLibrary` 思路——不往仓库塞二进制素材，也不申请存储权限；音频复用 `ToneLibrary` 生成的 WAV。
 - 导出管线（主路径）：`MediaItem.Builder().setImageDurationMs(ms)` + `EditedMediaItem.Builder(...).setFrameRate(30)` 构造图片项；`EditedMediaItemSequence` 串起图片序列，另加 `withAudioFrom(...)` 的音频序列；`Composition` 交给 `Transformer`（`setVideoMimeType(VIDEO_H264)` + `setAudioMimeType(AUDIO_AAC)`）导出到 `filesDir/exports/`。
 - 先做 **0.5 天 API 验证 spike**（记录到 `docs/notes/m1-transformer-spike.md`）：确认 1.11.x 图片输入 + Composition 的最小可编译写法、导出回调/进度、取消语义、失败码；验证结果反过来修订本节 API 细节。
+  - **已完成（2026-12-27，真机 HUAWEI PCT-AL10 / Android 10 / API 29）**：3 图（红绿蓝各 4s，320×240@30fps）+ 12s WAV → 360 帧 H.264 + AAC，容器 12.000s，三色顺序正确，系统播放器可播（证据 `docs/evidence/m1-spike/`）；`setIsLooping(true)` 生效；错误码 `2005 / ERROR_CODE_IO_FILE_NOT_FOUND`；**取消无回调 + 留 0 字节文件 + 进度返回 `NOT_STARTED`（陈旧值）**；`SpikeRunner` + `MainActivity` 钩子留作 `pipeline/` 最小骨架。
 - UI：导出按钮 + 进度 + 成功/失败状态；导出文件可被系统播放器/相册目录访问。
+  - 进度：`getProgress` 结束前停在 99，完成时由调用方置 100；`cancel()` 后**自己**结束状态、停轮询、删 0 字节输出（不要等回调）；失败文案按 `ExportException.errorCode` 映射（`message` 是底层英文，不能直接给用户看）。
+  - 真机取证注意：同一场景前 `am force-stop`（本机 EMUI 上连续 `am start` 复用到栈顶实例**不回调 `onNewIntent`**）；锁屏 / 息屏时 `am start` 送不到前台（先解锁保持亮屏）；无线 adb 下 `svc power stayon usb` 不生效。
 - **验收（真机，可观察）**：
   1. 导出 10–15 秒 MP4，用系统播放器播放，画面按图顺序切换、音频完整；
-  2. 用 `MediaExtractor`（或 `ffprobe`）核对轨道为 H.264 视频 + AAC 音频、时长误差 ≤ 1 帧；
+  2. 用 `MediaExtractor`（或 `ffprobe`）核对轨道为 H.264 视频 + AAC 音频；**时长口径**：容器时长与视频轨时长 = 各图时长之和（±1 帧），音频轨与视频轨差 ≤ 1 帧（`ExportResult.approximateDurationMs` 是约值，仅作参考，不用于卡阈值）；
   3. 连续导出 3 次无 OOM、无 crash；
-  4. 导出耗时、峰值内存记录到 `docs/evidence/m1.md`。
+  4. 取消与失败路径各走一遍：取消后无残留 0 字节文件、状态回到可重试；不存在输入 → 有明确错误文案且无输出文件；
+  5. 导出耗时、峰值内存记录到 `docs/evidence/m1.md`。
 - **产出**：`pipeline/` 包（导出器 + 纯函数参数模型 + 单测）、导出页、spike 笔记、证据表。
 
 ### M2 · 图像处理管线（2 周，约 8–10h）

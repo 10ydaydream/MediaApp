@@ -1,8 +1,8 @@
 # Requirements — m1-image-input（M1 前置 · 0.5 天图片输入 API 验证 spike）
 
-> 规格 ID：`m1-image-input` ｜ 里程碑：M1 第 0 步（0.5 天 spike）｜ 版本：`v1-draft`（2026-12-27）
-> 状态：**draft — 等待人类确认 TBD-0（新增依赖）、TBD-2（spike 代码去留）、TBD-4（无真机时的处理）**
-> 上游：`brief.md` ｜ 下游（待产出）：`design.md`、`tasks.md`（`traceability.md` 已同步初始化）
+> 规格 ID：`m1-image-input` ｜ 里程碑：M1 第 0 步（0.5 天 spike）｜ 版本：`v1`（2026-12-27，TBD 已确认 + 已实施完成）
+> 状态：**done**（TBD-0 = A / TBD-2 = A / TBD-4 = A 已由人类确认；TBD-3 按实测口径修订，见笔记 §7.1；traceability：20 通过 + 1 N/A）
+> 上游：`brief.md` ｜ 下游：`design.md`（v1.1）、`tasks.md`、`traceability.md`（v1 已回填）
 > 来源标注：`〔计划〕` = `docs/practice-plan.md`；`〔官方文档笔记〕` = §3.1 2026-12-27 核对（**本仓尚未编译验证，标注为候选写法**）；`〔事实〕` = `.ai/project/**` / 源码。
 
 ## 0. 任务分流（Task Router，动手前第一步）
@@ -137,6 +137,15 @@ task_router:
 
 > 以上 TBD 在人类回答前，本 spec 停留在 **draft**；实现阶段不得替人类选定（`AGENTS.md` §7 目标准入纪律 / `requirement-analysis` 硬约束）。
 
+**TBD 结论（2026-12-27，人类确认，已落实施）**：
+
+| ID | 结论 | 落地结果 |
+| --- | --- | --- |
+| TBD-0 | **A**：只加 `media3-transformer:1.11.1`；`media3-effect` 留到 M2（目前随 transformer 传递引入） | `gradle/libs.versions.toml` +1 行、`app/build.gradle.kts` +1 行；`practice-plan` §4 已登记状态 |
+| TBD-2 | **A**：保留为 `pipeline/` 最小骨架（`StillFrameSpec` / `ImageSequenceExporter` / `SpikeRunner` + 单测） | 门禁绿；`SpikeRunner` 注释标明 spike-only；`module-map` / `key-classes` 已登记 |
+| TBD-3 | 实测后按 **A** 的口径修订：时长以容器 + 视频轨为准（±1 帧），音轨与视频轨差 ≤ 1 帧；`approximateDurationMs` 只作参考 | 实测：容器/视频轨 12000ms，音频轨 11981.5ms（差 0.55 帧），`approx=11966`；偏差与决策记 notes §7.1 / traceability §4 |
+| TBD-4 | **A**：有真机（HUAWEI PCT-AL10 / Android 10 / API 29） | 4 场景真机实跑 + 复跑 export；证据 `docs/evidence/m1-spike/*`（文本）；R6.3 记 N/A |
+
 ## 6. 验收场景（Given / When / Then 摘要，便于 Test 签收）
 
 | 场景 | Given | When | Then |
@@ -150,17 +159,18 @@ task_router:
 
 ## 7. Definition of Done（本 spike）
 
-- [ ] R1–R7 的验收标准逐条满足（或在 `traceability.md` 中标明未达标项及原因）
-- [ ] `bash scripts/check.sh` 通过，且结果贴入笔记
-- [ ] `docs/notes/m1-transformer-spike.md` 七节齐全，签名级精度可复现
-- [ ] TBD-0 / TBD-2 / TBD-4 已由人类确认，结论落在笔记与提交说明里
-- [ ] `docs/practice-plan.md` 差异修订完成（若有）且章节号未变
-- [ ] `traceability.md` 已回填证据；本文件状态更新为 `done` / `done-with-gaps`
-- [ ] 改动文件清单与 `project-rules.md` 事实一致（如新增依赖/新包/新公开符号则同步 `module-map.md`、`key-classes.md`）
-- [ ] 交付说明含：改动文件、验证命令与输出、未验证项与剩余风险、下一步（M1 正式 design / tasks 入口）
+- [x] R1–R7 的验收标准逐条满足（或在 `traceability.md` 中标明未达标项及原因）——20 通过 + 1 N/A（R6.3）
+- [x] `bash scripts/check.sh` 通过，且结果贴入笔记（§2；22 单测 / ktlint 0 / detekt 0）
+- [x] `docs/notes/m1-transformer-spike.md` 七节齐全，签名级精度可复现
+- [x] TBD-0 / TBD-2 / TBD-4 已由人类确认，结论落在笔记与提交说明里（并记入 §5 结论表）
+- [x] `docs/practice-plan.md` 差异修订完成（若有）且章节号未变（§3.1 / §4 / §5 M1）
+- [x] `traceability.md` 已回填证据；本文件状态更新为 `done`
+- [x] 改动文件清单与 `project-rules.md` 事实一致（`module-map.md`、`key-classes.md`、`project-rules.md` 已同步）
+- [x] 交付说明含：改动文件、验证命令与输出、未验证项与剩余风险、下一步（M1 正式 design / tasks 入口）
 
 ## 8. 变更记录
 
 | 日期 | 版本 | 变更 |
 | --- | --- | --- |
 | 2026-12-27 | v1-draft | 初版：brief + requirements + traceability 初始化；TBD-0/2/4 待人类确认 |
+| 2026-12-27 | v1 | TBD-0/2/4 人类确认（均取推荐项 A）、TBD-3 按实测口径修订；spike 实施 + 真机 4 场景取证完成；状态 → `done`；DoD 全部勾选 |

@@ -34,12 +34,16 @@
 | `ToneLibrary` | `.library` | 运行时生成 3 条 16bit 单声道 PCM WAV（`demo-a4` 440Hz/6s、`demo-c5` 523.25Hz/9s、`demo-e5` 659.25Hz/12s；22050Hz，80ms 淡入淡出）到 `filesDir/demo-audio/` | `ToneLibrary.ensureDemoTracks(context)`（幂等，返回 `List<DemoTrack>`）；M1 的音频输入也复用其 WAV | 不要在 UI / 主线程调用（写盘）；不要塞二进制素材或申请存储权限；常量为 16bit/单声道，改格式需同步 M1 导出预期 | `app/src/main/java/com/daydreaminger/mediaapp/library/ToneLibrary.kt` |
 | `DemoTrack` | `.library` | 示例音轨模型：`mediaId / title / artist / file` | 由 `ToneLibrary` 产出，进入 `PlaybackUiState.tracks` 与 `MusicItem` | 不是数据库实体，无持久化契约 | 同上 |
 | `MusicScreen` | `.ui` | 播放界面：标题「MediaApp」、连接状态副标题、3 条示例音轨、进度条、⏮ ⏸ ▶ ⏭、循环按钮（循环：关 / 列表 / 单曲） | `MusicScreen(state, onPlayPause, onSeek, onNext, onPrevious, onSelectTrack, onCycleRepeat)`（以实际签名为准） | 不接收 `PlaybackConnection` 或 Media3 类型；不写业务规则；拖动 Slider 用本地瞬时状态，松手才回调 | `app/src/main/java/com/daydreaminger/mediaapp/ui/MusicScreen.kt` |
+| `StillFrameSpec` / `SpikeStills` | `.pipeline` | 静帧规格纯模型：`StillFrameSpec(argb, durationMs, name)`；`SpikeStills.DEFAULT` = 红/绿/蓝各 4000ms（320×240、30fps）；`totalDurationMs` / `midSampleTimesMs` / `dominantColorName(argb)`（带容差） | 只在 `pipeline` 内与单测用；无 Android 依赖 | 不要塞 Bitmap / File；改默认规格必须同步 `StillFrameSpecTest` 与导出预期（12s / 360 帧） | `app/src/main/java/com/daydreaminger/mediaapp/pipeline/StillFrameSpec.kt` |
+| `ExportRequest` / `ExportOutcome` | `.pipeline` | 导出请求（`audioFile` / `outputFile` / `specs` / `frameRate` / `audioLooping` / `cancelAfterMs`）与结果（`Completed(ExportResult, elapsedMs)` / `Failed(ExportException, partialResult, elapsedMs)` / `NoCallback(elapsedMs)`） | `ImageSequenceExporter.export(request)` 的入参与返回 | `Failed.partialResult` 可为空、非空时字段是哨兵值（-1 / `Long.MIN_VALUE`）不得直接展示；`cancel()` 无回调 → 取消已由 `NoCallback` 表达 | `app/src/main/java/com/daydreaminger/mediaapp/pipeline/ImageSequenceExporter.kt` |
+| `ImageSequenceExporter` | `.pipeline` | M1 spike 导出骨架：静帧 PNG（`filesDir/spike-stills/`）→ `EditedMediaItemSequence` 视频/音频序列 → `Composition` → `Transformer`（主线程 start）→ MP4（`filesDir/exports/`）；`probe(file, sampleTimesMs)` 读轨道 / 容器时长 / 抽帧中心色 | `ImageSequenceExporter(context).export(request)`（suspend）；`probe(...)` 仅验证用 | 唯一 `@UnstableApi` 封装点；不得引 `ui/` / `playback/`；M1 正式阶段在此扩写为导出器（不重命名为 `Exporter` 前先确认） | 同上 |
+| `SpikeRunner` | `.pipeline` | **spike-only** 编排：按 `mode`（`export`/`loop`/`error`/`cancel`）跑场景并写 logcat `M1Spike` + `filesDir/exports/spike-report.txt` | 由 `MainActivity` 的 `m1_spike_mode` 钩子调用；**每场景前须 `am force-stop`**（EMUI 热启动不回调 `onNewIntent`） | 新功能不得依赖；M1 正式阶段删除或收编 | `app/src/main/java/com/daydreaminger/mediaapp/pipeline/SpikeRunner.kt` |
 
 **规划中的关键类（尚未存在，勿在代码中假定已存在）**：
 
 | Class（规划） | 计划位置 | 预计职责 | 落地里程碑 |
 | --- | --- | --- | --- |
-| `ExportConfig` / `Exporter`（名称待定） | `.pipeline` | 图片序列 + 音频 → `Composition` → `Transformer` → `filesDir/exports/*.mp4`；进度 / 结果 / 错误状态 | M1 |
+| `ExportConfig`（名称待定，M1 正式阶段） | `.pipeline` | 在现有 spike 骨架（`ExportRequest` / `ImageSequenceExporter`）上扩为正式导出器：4 张测试图、进度 / 取消 / 错误状态、输出命名规则 | M1 |
 | `ImageDecoderStrategy` 等（名称待定） | `.image` | `ImageDecoder`/`BitmapFactory` 回退、`inSampleSize`、EXIF、串接 `GlEffect` | M2 |
 | `Clip` / `Timeline` / `TimelineReducer`（名称待定） | `.timeline` | 时间线纯数据结构 + 纯函数 reducer + 草稿 JSON | M3 |
 | `FadeAudioProcessor` 等（名称待定） | `.audio` | 淡入淡出 / 混音 `AudioProcessor`、RMS 能量测量 | M4 |
@@ -48,3 +52,4 @@
 ## 最后核对
 
 - 2026-12-27：按 M0 迁移后源码（`MainActivity`、`playback/*`、`library/ToneLibrary`、`ui/MusicScreen`）逐类核对；接入 AIWorkflow `.ai/`。
+- 2026-12-27：补 M1 spike 骨架（`pipeline/StillFrameSpec`、`ImageSequenceExporter`、`SpikeRunner`、`StillFrameSpecTest`）；`MainActivity` 加 spike 钩子；TBD-2 = 保留骨架，正式导出器命名留 M1 确认。
