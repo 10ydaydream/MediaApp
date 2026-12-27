@@ -20,6 +20,10 @@ Android 音视频练手项目：**图像处理 + 音频 → 视频**（图片序
 **M0 证据**：`:app:assembleDebug` 通过（debug APK 13.1 MB）；16 个 JVM 单测全绿；`ktlintCheck` / `detekt` 0 问题。真机播放/后台/通知栏验收项沿用旧 M0 清单，待在真机确认。
 逐项对照清单（自动门禁 + 静态核对 + 真机勾选 + 结果记录表）：[docs/m0-acceptance-checklist.md](docs/m0-acceptance-checklist.md)。
 
+**进阶补充（2026-12-27）**：[`docs/practice-plan.md`](docs/practice-plan.md) §11–§16 合入《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》——P0/P1/P2 能力分级、三条底层数据链路（图像/相机、视频解编码封装、音频采集封装）、产品主线 M × 底层加练 N 的双轨 20 周排期、AI 提效工作流与验收补充；项目级规则见 [`AGENTS.md`](AGENTS.md)。
+
+**AI 工作流 + 求职导向（2026-12-27）**：接入 [AIWorkflow](../AIWorkflow) 工作流包（`.ai/`：内核规范 + android 能力包 13 技能 + 内核技能 11 个 + OpenSpec 模板；画像 `stacks: [android]`、`tools: [workbuddy]`，桥接产物 `.workbuddy/skills/`）。`AGENTS.md` 已融合七角色与门禁、任务分流（Simple / Normal / Complex）、加载范围、stop conditions 与 MediaApp 的媒体 / Native / 图像硬规则。学习路线新增 **§18 求职与面试对照**（能力 → 面试题 → 证据 → 简历 / 演示表达，含 P0 十二域自测题、口述速答卡、JD 关键词对照、面试前自检清单）。
+
 ## 快速开始
 
 环境：JDK 17+、Android SDK（compileSdk 36）、`local.properties` 指向 SDK 或设置 `ANDROID_HOME`。
@@ -46,9 +50,15 @@ app/                              单模块 Android 应用（包名 com.daydream
 ├── src/test/                     16 个 JVM 单测
 ├── build.gradle.kts              独立构建配置 + ktlint/detekt 门禁
 config/detekt/detekt.yml          detekt 白名单规则（与 AndroidToolkit 同源）
-docs/practice-plan.md             实践计划（目标、岗位依据、里程碑、验收、排期）
+docs/practice-plan.md             实践计划（目标、岗位依据、里程碑、验收、排期；§11–§16 为 20 周底层/NDK/AI 提效补充；§18 为求职与面试对照）
 docs/m0-acceptance-checklist.md   M0 验收对照清单（A 自动门禁 / B 静态核对 / C 真机勾选 / D 结果表）
+AGENTS.md                         主规则入口（AIWorkflow 角色/门禁/任务分流 + MediaApp 工程与领域硬规则）
+.ai/                              AIWorkflow 工作流包：project/（画像/规则/事实层/规格，硬隔离区）、rules/、references/、
+                                  skills/{kernel,packs/android}/（技能真源）、openspec/template/、scripts/（detect_stack / detect_arch / gen_bridges / upgrade）
+.workbuddy/skills/                WorkBuddy 技能桥接（23 个薄壳，由 python .ai/scripts/gen_bridges.py 生成，勿手改）
 ```
+
+**维护工作流**：改技能只改 `.ai/skills/**`；改画像（`stacks` / `tools`）或技能后重跑 `python .ai/scripts/gen_bridges.py`；项目事实写 `.ai/project/**`（升级用 `python .ai/scripts/upgrade.py <AIWorkflow 路径>`，不会碰 `.ai/project/`）。详见 `.ai/README.md` 与 `AGENTS.md`。
 
 **后续新增（按计划）**：`pipeline/`（M1 导出）、`image/`（M2）、`timeline/`（M3）、`audio/`（M4）、`camera/` 或 `render/`（M5）、`docs/evidence/`（各里程碑数据）。
 

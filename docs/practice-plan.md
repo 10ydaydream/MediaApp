@@ -3,6 +3,8 @@
 > 状态：计划定稿（2026-12-26）；**M0 音频基线已完成并迁入本仓**（由 AndroidToolkit `apps:music` 迁出，包名改为 `com.daydreaminger.mediaapp`，16 个 JVM 单测 + ktlint/detekt 全绿，debug APK 13.1 MB）。
 > 前身文档：AndroidToolkit `docs/practice-e-music-app.md`（旧目标「本地音乐播放器」已废止，该文保留为迁移记录）。
 > 仓库：<https://github.com/10ydaydream/MediaApp>（在 DevNote 中作为子模块位于 `10_Projects/MediaApp`，与 AndroidToolkit 同级）。
+> 2026-12-27 补充：合入《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》——新增 §11–§16（能力分级 P0/P1/P2、三条底层数据链路、双轨 20 周排期、AI 提效工作流、正确性与性能验收补充、优先级取舍），项目级 AI 规则见 [`AGENTS.md`](../AGENTS.md)。
+> 2026-12-27 补充②：接入 AIWorkflow 工作流包（`.ai/`，画像 `stacks: [android]`、`tools: [workbuddy]`；`AGENTS.md` 已融合工作流角色/门禁/任务分流）；新增 **§18 求职与面试对照**（能力 → 面试题 → 证据 → 简历/演示表达）。
 
 ---
 
@@ -183,7 +185,7 @@
 - 稳定性：多机型（至少 2 台真机 / 不同 API 级别）、异常素材（超大图 / 损坏音频 / 0 字节文件）、连续导出压力；release 构建 `R8`（`minifyEnabled` + proguard 规则），验证功能不残。
 - 工程：`scripts/check.sh`（或 GitHub Actions，已预置基础版）跑 `assembleDebug` + `testDebugUnitTest` + `ktlintCheck` + `detekt`，M6 追加 `assembleRelease`；可选 baseline profile（参考 Toolkit `tools/startup` 的做法，但本仓自带最小实现）。
 - 文档：README 补齐截图/GIF、已知限制、`docs/evidence/m6.md`（基线表 + 对比）。
-- **验收**：release APK 可安装并走通 M1–M4 验收清单；证据表齐全；无 crash / ANR。
+- **验收**：release APK 可安装并走通 M1–M4 验收清单；证据表齐全；无 crash / ANR；按 §15 的正确性与性能验收表（Buffer 安全 / 内存趋势 / P50·P95 / 稳定性）逐项核对。
 - **产出**：release APK、性能基线报告、README 终版。
 
 ---
@@ -266,8 +268,383 @@
 
 ---
 
-## 11. 来源
+## 11. 能力分级：P0 必须掌握 / P1 会用即可 / P2 暂缓
+
+> 来源：附件《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》（2026-12-27 合入）。
+> 原则：**不为「学完所有 C++ / OpenCV / FFmpeg API」而学**；把时间集中在无法靠生成代码替代的工程判断上——数据格式、内存所有权、线程模型、时间戳、真机测量。
+
+### 11.1 P0 必须掌握（按领域）
+
+| 领域 | 只保留这些核心 | MediaApp 落点 / 达标表现 |
+| --- | --- | --- |
+| C++ | 指针/引用、对象生命周期、RAII、智能指针、`vector`、移动语义基础、线程/锁 | N1–N2；能写安全的 Native 数据处理模块，`ImageBuffer` 所有权可解释 |
+| 构建 | CMake、静态库/动态库、ABI、Debug/Release、Gradle NDK 集成 | N2；能构建并集成 `.so`，真机 `arm64-v8a` 跑通 |
+| JNI | `JNIEnv`/`JavaVM`、动态注册、引用管理、异常、线程 attach/detach、DirectByteBuffer | N2；能解释对象与缓冲区生命周期，不跨线程误用 |
+| 图像数据 | RGB/RGBA、YUV420、NV12/NV21/I420、Plane、`rowStride`、`pixelStride` | M2 / N3；能正确读取、转换并处理相机帧 |
+| 图像处理 | 缩放、裁剪、旋转、灰度、阈值、滤波、边缘/轮廓、透视变换 | M2 / N3；能完成文档扫描核心流程或等效滤镜链 |
+| Android 相机 | CameraX `ImageAnalysis`、`ImageProxy` 生命周期、背压、旋转/坐标变换 | M5 / N4（选修）；实时帧不堆积、不泄漏 |
+| 音频基础 | PCM、采样率、位深、声道、缓冲区 | M4 / N5；能采集、播放并正确解释 PCM |
+| 视频基础 | H.264/H.265 基础、帧率、GOP、关键帧、容器、编解码/封装 | M1–M2 / N4；能读懂媒体处理链路 |
+| 时间同步 | PTS、DTS、TimeBase、音视频同步 | M4 / M6；能定位时间戳错误与音画不同步 |
+| Android 媒体 | Media3、MediaCodec、MediaExtractor、MediaMuxer、Surface | M1–M6 / N4；能完成基础播放、解码、编码和封装 |
+| GPU 基础 | Texture、Shader、EGL、Surface/SurfaceTexture | M2 原理 / M5 / N6；能完成基础滤镜和编码器 Surface 对接 |
+| 工程验证 | 日志、单测、真机、性能基准、Native 崩溃定位 | M2 起逐里程碑记录；M6 形成基线 |
+
+### 11.2 P1 会用即可（到瓶颈/需求出现再深入）
+
+| 技术 | 学习深度 | 何时深入 |
+| --- | --- | --- |
+| OpenCV | `Mat`、常用 `imgproc` API、内存复用 | 算法复杂或性能成为瓶颈时（N3 可选） |
+| libyuv | 常见格式转换、缩放、旋转 API | YUV 转换成为性能瓶颈时（N3） |
+| FFmpeg | `ffprobe` / 命令行分析与转码；libavformat / libavcodec 概念 | 需要多格式兼容、复杂滤镜或跨平台处理时（§7 选修 A） |
+| Oboe | 低延迟音频用途；能跑通采集/播放示例 | 做实时音频、语音或低延迟产品时 |
+| NEON | 理解 SIMD 价值；用已有优化实现并做基准 | CPU 图像算法确有性能瓶颈时 |
+| OCR / 端侧推理 | 先接成熟 SDK；掌握输入预处理、模型输入输出与耗时评估 | 需要离线、定制模型或端侧产品化时 |
+
+### 11.3 P2 暂缓（没有明确业务需求不投主线时间）
+
+- C++ 模板元编程、复杂协程、大型设计模式体系；
+- 从零实现图像库、H.264/H.265 编码器或完整解码器；
+- Vulkan、复杂 GPU Compute、图形引擎架构；
+- 从零训练 OCR/目标检测模型；
+- 完整 WebRTC、直播服务端和信令系统；
+- 通读 OpenCV、FFmpeg 全部源码。
+
+**取舍原则**：优先掌握数据格式、生命周期、线程、时间戳和性能测量；具体算法/API 尽量借助成熟库和 AI 辅助完成。
+
+---
+
+## 12. 三条底层数据链路（手写对照，服务于 M1–M5）
+
+> 与现有主线的分工：**产品路径仍走 Media3（Transformer / Effect / ExoPlayer）保交付**；三条手写链路放进 `native/` 与 `lab/`（或单独分支）做原理对照，目的是能解释、能排查、能测量——不是取代 Media3。
+
+### 12.1 图片 / 相机图像处理
+
+```text
+CameraX ImageAnalysis / Bitmap
+        ↓
+ImageProxy Plane / ByteBuffer
+        ↓
+Kotlin Adapter（格式、宽高、stride）
+        ↓ JNI
+C++ ImageBuffer
+        ↓
+libyuv（按需格式转换）
+        ↓
+OpenCV / 自定义轻量算法
+        ↓
+结果 Buffer / GPU Texture / OCR 输入
+```
+
+- 关键检查：`ImageProxy` 关闭后不得再用其底层 Buffer；不得假定 YUV plane 紧密排列；避免无意义的 YUV→RGB→YUV 往返。
+- 本项目落点：M2 用 Media3 Effect 做产品路径；N1–N3 在 `native/` 用同一张测试图手写实现，输出像素结果与耗时对照。
+
+### 12.2 视频解码与导出
+
+```text
+MediaExtractor
+    ↓ compressed sample + PTS
+MediaCodec Decoder
+    ↓ Surface / decoded frame
+OpenGL ES（可选滤镜）
+    ↓
+MediaCodec Encoder
+    ↓ encoded sample + PTS
+MediaMuxer
+    ↓
+MP4
+```
+
+- 关键检查：Codec 状态变化、输入/输出 Buffer 释放、格式变化通知、EOS、时间戳单位、轨道写入顺序。
+- 本项目落点：M1 用 Transformer 出可用 MP4；N4 在同一素材上手写一遍「解码 → 编码 → 封装」，与 Transformer 输出做轨道/时长/耗时对照，结论写 `docs/notes/`（也能解释 Transformer 内部的失败模式）。
+
+### 12.3 音频采集与封装
+
+```text
+AudioRecord / Oboe（选修）
+        ↓ PCM
+音量 / 重采样 / 简单 DSP（按需）
+        ↓
+MediaCodec AAC Encoder
+        ↓ encoded audio + PTS
+MediaMuxer（与视频轨道合并）
+        ↓
+MP4
+```
+
+- 关键检查：采样率与声道配置、PCM 数据长度、音频时间戳连续性、编码器 EOS 与释放。
+- 本项目落点：M4 用 Media3 `AudioProcessor` 做产品路径；N5 用 `AudioRecord → AudioTrack` 对拍 + AAC 编码 + 与视频轨道合并，M0 的 `ToneLibrary` WAV 作为现成测试输入。
+
+---
+
+## 13. 双轨 20 周排期（产品主线 M × 底层加练 N）
+
+> 口径：按附件计划的 20 周 × 8–10h/周 编排；若按上班族「下班 4–6h/周」，日历周期约 ×1.5（≈30 周），与 26 周计划错峰——P1 上线窗口只保留产品主线的小任务。**表内「产品主线」是 Must，「底层加练」可按 §16 优先级裁剪。**
+
+| 周 | 产品主线（M，Must） | 底层加练（N，对应附件 A–E 阶段） | 本周证据 |
+| --- | --- | --- | --- |
+| 1–2 | M0 真机验收（`m0-acceptance-checklist.md` C 部分）+ M1 API 验证与最小导出 | **N1**：C++ `ImageBuffer`（宽高/格式/stride/容量/所有权）+ RAII / 边界测试（阶段 A 第 1–2 周） | M0 勾选结果；M1 可播 MP4 + spike 笔记；N1 边界用例 |
+| 3–4 | M1 UI + 轨道校验 + 证据表 | **N2**：CMake / `.so` / ABI + JNI 动态注册、引用管理、DirectByteBuffer（阶段 A 第 3–4 周） | `docs/evidence/m1.md`；真机 `arm64-v8a` 调通 `.so` |
+| 5–6 | M2 解码策略（`ImageDecoder`/`inSampleSize`/EXIF）+ 效果链 | **N3**：RGB/YUV420/NV12/I420、stride/pixelStride、libyuv 转换（阶段 B 第 5、7 周） | 4K 图不 OOM；YUV 转换与参考结果一致 |
+| 7–8 | M2 收口（滤镜/叠加导出帧对比、转封装 vs 重编码） | **N3 续**：OpenCV 基础（缩放/裁剪/滤波/阈值/轮廓）或轻量 C++ 实现；CameraX `ImageAnalysis` 帧接入（阶段 B 第 6、8 周） | 导出帧对比报告；实时帧队列有界不堆积 |
+| 9–10 | M3 时间线模型 + 裁剪/拼接 | **N3 收尾（可选：透视矫正 / OCR 接 SDK）**；开始 **N4 媒体探测**：用 `MediaExtractor`/`MediaMetadataRetriever` 读自己导出的文件（阶段 B 第 9 周 + 阶段 C 第 11 周概念） | M3 导出正确；媒体探测报告（容器/轨道/时间戳） |
+| 11–12 | M3 UI + 转场限制记录 + 草稿持久化 | **N4**：手写解码链路 `MediaExtractor → MediaCodec Decoder → Surface`（阶段 C 第 13 周） | 能解释输入/输出 Buffer、格式变化、EOS；解码帧与 Transformer 一致 |
+| 13–14 | M4 音频处理（裁剪/淡入淡出/混音） | **N4 续**：手写编码导出 `MediaCodec Encoder → MediaMuxer`（阶段 C 第 14 周） | 手写 MP4 可播放；M4 的 RMS/同步数据 |
+| 15–16 | M4 证据 + 缓冲/回写；M5 起步（可选） | **N5**：`AudioRecord` PCM → `AudioTrack` 对拍 → AAC 编码 → 与视频轨道合并（阶段 C 第 10、15 周） | PCM 无变速/错声道；AAC 轨道与时长正确 |
+| 17–18 | M5：Media3Effect 自定义滤镜 / CameraX 录制 | **N6**：OpenGL ES 纹理 / Shader / FBO + EGL / SurfaceTexture → 编码器输入 Surface 实时滤镜（阶段 D 第 16–17 周，可裁） | 滤镜进入导出文件；EGL 流程可解释 |
+| 19–20 | M6：性能 / 稳定性 / 交付（R8、`scripts/check.sh --release`、基线表） | **E 阶段**：整合、基准（Perfetto / 耗时 / 内存 / 帧率）、异常恢复、文档与演示（第 18–20 周） | 基线报告 + §15 验收表 + 最终验收清单勾选 |
+
+**阶段交付对应**：
+
+| 附件阶段 | 周次 | 交付物 | 在 MediaApp 里的形态 |
+| --- | --- | --- | --- |
+| A C++ 与 NDK 最小必需 | 1–4 | 最小 Native Image SDK（Kotlin 经 JNI 调用，带测试与 Native 日志） | `native/common`、`native/jni` + `ImageBuffer` 单测 |
+| B 图像处理与实时视觉 | 5–9 | CameraX + Native + OpenCV/libyuv 的扫描/滤镜 Demo（OCR 接 SDK，不训练模型） | `image/` 的 `lab/` 对照页 |
+| C 音视频基础与媒体 API | 10–15 | MediaLab：探测、播放、解码、编码、PCM 录制、音视频封装 | `pipeline/` 的对照实验（M1–M4 并存） |
+| D GPU 与实时滤镜 | 16–17 | 实时 GPU 滤镜录制 Demo | `render/` 或 GL 实验页（M5） |
+| E 整合、性能与工程化 | 18–20 | 可复现构建的 Demo 工程 + 基线 + 文档 | M6 交付物 + `docs/evidence/` |
+
+> 模块策略：继续单模块 `:app` 起步；`native/` 用 CMake（`externalNativeBuild`）接入，代码按 `cpp/` 分包；**等边界稳定、确实需要复用或独立构建时再拆 `:lab` 模块 / AAR**，不一开始铺开多模块（沿用附件 §4 的「单仓库、少模块」原则）。
+
+---
+
+## 14. AI 提效工作流与项目规则
+
+> AI 的定位是**实现加速器和代码审查助手**，不是 Native 正确性的最终裁判。项目级规则写入 [`AGENTS.md`](../AGENTS.md)；工作流包（角色 / 门禁 / 任务分流 / OpenSpec 规格 / 技能）在 `.ai/`（接入自 `10_Projects/AIWorkflow`，技能桥接 `.workbuddy/skills/`）。本节是理念与 7 步闭环，`.ai/` 是可执行的规则载体，两者配合使用。
+
+### 14.1 固定闭环（每个任务按 7 步走）
+
+1. **先让 AI 读上下文**：项目结构、相关源码、依赖版本（`gradle/libs.versions.toml`）、targetSdk / minSdk、NDK / CMake 版本。
+2. **先设计再编码**：要求先给数据流、线程模型、内存所有权、错误处理、文件改动计划。
+3. **小步生成**：一次只做一个可编译功能，不让 Agent 一次生成整个引擎。
+4. **要求测试**：正常输入、边界输入、非法输入、重复调用、并发、资源释放。
+5. **本地构建 + 真机验证**：跑 Gradle / CMake / 单测 / 设备验证，把完整日志交回 AI 分析。
+6. **人工审查高风险**：JNI 引用、Native 内存释放、stride 计算、线程同步、时间戳、MediaCodec 状态机、许可证。
+7. **记录基准**：设备、系统版本、输入规格、轮次、均值 / P50 / P95、内存、帧率（落 `docs/evidence/`）。
+
+### 14.2 适合交给 AI / 不要无条件相信 AI
+
+| 适合交给 AI | 人工验收重点 |
+| --- | --- |
+| API 用法总结、脚手架（CMake / JNI 壳 / Gradle）、格式转换样板、测试生成、崩溃与日志分析、基准数据整理、文档初稿 | 核对当前依赖版本与官方文档；本地构建 / ABI / 链接结果；测试是否覆盖真实风险；复现并验证根因，不接受猜测式修复；优化前后同设备同条件复测 |
+
+**不要无条件相信的部分**：
+
+- JNI 引用是否跨方法 / 跨线程有效、是否正确释放；
+- `ByteBuffer` / `ImageProxy` / `MediaCodec` Buffer 的有效期与所有权；
+- YUV plane 的 offset、`rowStride`、`pixelStride` 与裁剪区域计算；
+- PTS / DTS、TimeBase、轨道写入顺序、EOS 处理；
+- 多线程队列、锁、回调线程与资源关闭顺序；
+- 设备是否支持某编码格式、分辨率、Profile / Level 与硬件能力；
+- Native 性能是否真的提升（是否引入额外复制 / 内存峰值 / 功耗）；
+- FFmpeg / OpenCV 等依赖的许可证、编译配置与分发义务。
+
+### 14.3 可复用任务提示词
+
+```text
+你是 Android NDK/C++ 多媒体工程助手。请先检查我提供的项目文件和依赖版本，不要假设 API 版本。
+
+目标：<描述一个单一、可验收的功能>
+输入与输出：<数据格式、尺寸、线程、结果>
+约束：<Android minSdk、NDK/CMake、ABI、现有架构、性能要求>
+
+开始编码前，请先输出：
+1. 数据流和线程模型；
+2. 每个缓冲区/对象的所有者、有效期和释放位置；
+3. 是否发生数据复制及原因；
+4. 可能的异常和设备兼容性风险；
+5. 预计修改的文件和验证命令。
+
+实现要求：
+- 优先使用项目已有依赖和官方 API，不擅自升级版本；
+- 保持改动范围最小，禁止无关重构；
+- 补充正常、边界、非法输入和资源释放测试；
+- 对不确定的 API 或行为标注待核实项，不要编造；
+- 完成后列出变更文件、构建/测试结果和未验证风险。
+```
+
+### 14.4 项目级规则（已落地 `AGENTS.md`）
+
+要点：Native 必须说明内存所有权与释放位置；JNI 必须说明线程上下文、引用类型与异常处理；图像代码必须写明 PixelFormat / 宽高 / stride / pixelStride / buffer capacity；实时链路必须写明生产者-消费者、队列容量与丢帧策略；媒体代码必须明确时间戳单位、TimeBase、EOS、资源释放顺序；不允许只凭模拟器结果下性能结论；新增第三方库必须记录版本 / ABI / 许可证 / 理由；代码产出必须附可执行的构建与测试命令。
+
+---
+
+## 15. 正确性与性能验收补充（M2 / M4 / M6 必测）
+
+> 不预设所有设备达到同一绝对数值：先在同一设备、同一输入、同一构建条件下建立基线，再做优化对比。每项基准至少多轮，Debug / Release 分别记录；持续相机 / 音视频任务必须在真机测，并观察温升与降频影响。
+
+| 维度 | 必测内容 | 最低验收 | 本项目何时验 |
+| --- | --- | --- | --- |
+| 图像正确性 | RGB/YUV 转换、旋转、裁剪、边界像素 | 与参考结果对比无明显错色 / 错位 | M2、N3 |
+| Buffer 安全 | 空 Buffer、小容量、非紧密 stride、重复调用 | 不越界、不使用已释放内存 | N1–N4 单测 |
+| JNI | 高频调用、异常返回、线程切换 | 无引用泄漏、无跨线程 JNIEnv 误用 | N2 |
+| 实时处理 | 输入 FPS、处理 FPS、队列长度、丢帧 | 队列有界，负载过高时按策略丢帧 | M5、N3（CameraX） |
+| 视频处理 | 解码/编码结果、PTS、EOS、音画同步 | 输出可播放，时间戳合理 | M1、M4、N4 |
+| 音频处理 | 采样率、声道、录制与播放时长 | 无明显变速、错声道或持续断音 | M4、N5 |
+| 内存 | Java Heap、Native Heap、峰值内存 | 多次运行后无持续增长趋势 | M2、M6 |
+| 性能 | 平均值、P50、P95、CPU/GPU、耗时 | 优化前后可重复测量 | M6 |
+| 稳定性 | 前后台切换、旋转、打断、取消、重复开始/停止 | 资源能正确释放，失败后可恢复 | M0 清单 + M6 |
+
+落表格式：每个维度在 `docs/evidence/<里程碑>.md` 写清「设备 / 系统版本 / 输入规格 / 构建类型（Debug|Release）/ 轮次 / 平均·P50·P95 / 内存峰值 / 备注」。
+
+---
+
+## 16. 时间有限时的优先级
+
+> 附件 §10 的优先级 + 本项目「产品闭环」目标的折中：**两条路线按目标选，别互相拉扯**。
+
+| 目标 | 执行顺序 |
+| --- | --- |
+| **先要作品 / 交付**（演示、作品集、能导出成片） | M1 → M2 → M3 → M4 → M6 → N4（对照实验）→ N1–N2 → N3 → N6 |
+| **补底层岗硬要求**（JD 写 NDK / JNI / C++ / MediaCodec） | N1 → N2 → M1（保底交付）→ N4 → N3 → M2 → M3 → M4 → N6 |
+
+通用原则（与附件一致）：
+
+1. 先完成 C++/JNI/数据生命周期（N1–N2）——图像与音视频共用的基础；
+2. 优先图像 + CameraX（N3 + M2/M3）——边界清晰，容易形成可展示成果；
+3. 再 Media3 + MediaCodec 基础流程（M1–M4 + N4）——先能播、解、编、封，不急于深入 FFmpeg；
+4. 最后 OpenGL / EGL 实时滤镜（N6 + M5）——只有产品确实需要处理后录制才投入；
+5. 按需加 FFmpeg、Oboe、NEON、Vulkan 或 WebRTC——不要为了覆盖技术栈而学。
+
+**最小可交付线不变**：M1–M4（图像处理 + 音频 → 视频闭环）；N1–N2 是底层最低配（面试/排障能讲清数据与生命周期），其余 N 项按 §16 表裁剪。
+
+---
+
+## 17. 来源
 
 - Android Developers：Media3 Transformer（`/media/media3/transformer`、`/transformations`、`/composition`、`/effects`、`/preview`）、MediaCodec（`/media/platform/media-codec`）、MediaMuxer（`/media/muxer`）、CameraX（`/media/camera/camerax`）、OpenGL ES（`/develop/ui/views/graphics/opengl`）——2026-12 检索。
 - 2026-12 公开招聘信息关键词归纳（智联招聘、BOSS 直聘、优普、OPPO / 腾讯招聘官网等）——方向性观察，非精确统计。
 - 知识库现状：DevNote `20_Areas/Android` 目录检索（2026-12-26）；AndroidToolkit `docs/practice-e-music-app.md`、`docs/adr/ADR_002-repo-split-strategy.md`。
+- 附件《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》（20 周，2026-12-27 合入）：其 §2 知识分级、§3 AI 工作流、§6 三条数据链路、§7 验收、§10 优先级分别对应本文 §11–§16；其 §8 资料清单（NDK/JNI、CMake、OpenCV、libyuv、CameraX、Media3、MediaCodec、FFmpeg、OpenGL ES、Oboe、Perfetto、cppreference）并入 DevNote `20_Areas/Android/AVMedia/音视频与图像处理知识体系与学习路线.md` 的现网资源。
+- AIWorkflow 工作流包（2026-12-27 接入）：`10_Projects/AIWorkflow/.ai/`（内核规范 12 个、内核技能 11 个、android 能力包 13 个、OpenSpec 模板 8 个）；本仓落地为 `.ai/`（项目事实层在 `.ai/project/`，硬隔离区）+ `AGENTS.md` + `.workbuddy/skills/`（23 个技能薄壳）。§18 的能力→面试对照沿用同一份能力分级与证据表。
+
+---
+
+## 18. 求职与面试对照（2026-12-27 新增）
+
+> 目的：把「学什么 / 做什么」翻译成「面试能答什么 / 简历能写什么 / 作品能演示什么」。
+> 口径：**不背 API 名**，要能讲清五件事——数据格式、所有权、线程、时间戳、测量；没做过的不装会，只说「没做过 + 我的思路 / 取舍」。
+> 用法：每完成一个里程碑，回到本节对应行自测；把不会的写成 `docs/notes/interview-<里程碑>.md` 的「面试卡」（3 个问题 + 我的回答 + 缺口），再排进下周任务。
+
+### 18.1 面试考察的四类资产与本仓证据
+
+| 资产 | 面试怎么考 | 本仓对应 | 证据位置 |
+| --- | --- | --- | --- |
+| 基础技能 | 手写 / 口述：Kotlin、协程、数据结构、JNI 基础、Gradle、CMake | §11.1 P0 十二域 | 源码 + 单测（`app/src/test/`） |
+| 领域知识 | 「MP4 里有什么」「YUV420 三种排布」「PTS 和 DTS 区别」「为什么音画不同步」 | §11 P0 领域 + §12 三条数据链路 | `docs/notes/` 原理笔记 + §18.3 速答卡 |
+| 工程规范 | 「怎么保证质量」「怎么定位线上问题」「怎么和 AI 协作」 | ktlint / detekt 门禁 + `scripts/check.sh` + CI + `.ai/` 工作流 | `AGENTS.md`、`.ai/project/**`、提交历史 |
+| 实测经验 | 「优化了多少 / 怎么测的 / 什么机型」 | 里程碑测量与失败复盘 | `docs/evidence/<里程碑>.md`、`docs/notes/` |
+
+### 18.2 能力 → 面试题 → 证据 → 达标（P0 领域）
+
+| 领域 | 典型面试题（示例） | 回答要点（骨架） | 本仓落点 / 证据 | 达标判据 |
+| --- | --- | --- | --- | --- |
+| 图像数据 | YUV420 的 I420 / NV12 / NV21 有什么区别？`rowStride` 与 `pixelStride` 是什么？拷贝图像为什么会错位/绿边？ | Y/U/V 分 plane vs UV 交错；stride 含行尾 padding；按行 + stride 拷贝，不能整块 `arraycopy` | M2 / N3；YUV 转换对照用例 | 能画内存布局，能说出 stride 写错时的现象与修法 |
+| 图像处理 | 双线性 / 双三次差在哪？大图如何防 OOM？EXIF 方向怎么处理？ | `inSampleSize` / 目标分辨率先降尺寸再解码；EXIF Orientation 读后旋转或矩阵；GPU 缩放 | M2；4K 图导出压测记录 | 能说出内存估算公式与实测峰值 |
+| Android 相机 | `ImageAnalysis` 怎么不丢帧不卡顿？`ImageProxy` 何时 close？前后摄镜像怎么算？ | 分析器内拷贝后立即 close；单帧/有界队列背压；坐标变换矩阵 | M5 / N3（可选） | 能解释「拷贝一次」的时机与代价 |
+| 音频基础 | 采样率 / 位深 / 声道含义？44.1k ↔ 48k 怎么处理？AAC 编码为什么有编码延迟？ | 采样定理；重采样；AAC priming / encoder delay；PCM 帧与时间戳对应 | M4 / N5；`ToneLibrary` PCM 生成 | 能解释时长 = 采样数 / 采样率 与实际偏差来源 |
+| 视频基础 | I / P / B 帧与 GOP？码率控制 CBR / VBR / CRF？MP4 里有哪些关键 box？ | 关键帧与随机访问；GOP 越长压缩越好、seek 越贵；`ftyp/moov/mdat` 与 faststart | M1 导出 + N4 媒体探测 | 能用 `MediaExtractor` / `ffprobe` 读轨道并解释 |
+| 时间同步 | PTS 与 DTS 区别？为什么音画不同步？TimeBase 是什么？ | 显示时间 vs 解码时间（B 帧重排）；统一微秒 / TimeBase；比对音视频 PTS 与首尾帧 | M4 音画同步测量（≤ 1 帧）+ N4 | 能给出测量方法与一次真实偏差的定位过程 |
+| Android 媒体 | MediaCodec 状态机与常见坑？MediaExtractor / MediaMuxer 使用顺序？Media3 Transformer 有什么限制？ | configure→start→输入/输出→EOS→stop→release；格式变化通知；Buffer 归属；轨道先 add 再 start；`Composition` 不支持交叉淡化 | M1–M4 + N4 / N5 | 能定位一次花屏 / 卡顿 / 导出失败属于哪一层 |
+| GPU 基础 | Surface 与 SurfaceTexture 的关系？EGL 做什么？YUV→RGB 放 shader 还是 CPU？ | 生产者-消费者 buffer 队列；EGL 管理上下文与 surface；shader 3×3 矩阵 + 偏移 | M2 原理 / M5 / N6 | 能画出纹理上传与渲染一帧的流程 |
+| C++ / 内存 | RAII 如何保证异常安全？`unique_ptr` / `shared_ptr` 怎么选？`vector` 扩容与 move？ | 析构保证释放；所有权语义；避免无主 `new`；预 reserve 防重分配 | N1 `ImageBuffer` + 边界单测 | 能解释 `ImageBuffer` 每块内存的所有者与释放点 |
+| JNI | `JNIEnv` 能跨线程缓存吗？局部 / 全局引用区别？循环里创建引用会怎样？异常怎么处理？ | `JNIEnv` 线程绑定（attach / detach 成对）；局部引用作用域结束释放但循环里要 `DeleteLocalRef`；`ExceptionCheck` | N2 动态注册 + `DirectByteBuffer` | 能写出一个无泄漏的 JNI 调用并说明线程上下文 |
+| 构建 | CMake 如何接进 Android？ABI 是什么？Debug / Release 差异？ | `externalNativeBuild` + `abiFilters`；`CMAKE_BUILD_TYPE`；so 打包到 APK `lib/<abi>/` | N2 真机 `arm64-v8a` 跑通 | 能复现构建并解释 `.so` 被谁加载 |
+| 性能与稳定性 | 怎么测导出耗时与内存？为什么不能拿模拟器下性能结论？P50 / P95 怎么取？ | 同设备 / 同素材 / 同口径多轮；Debug 与 Release 分开；`dumpsys meminfo` / Perfetto；模拟器只做趋势 | M6 + `docs/evidence/` | 能拿出基线与优化前后两组数据并解释波动 |
+
+### 18.3 口述速答卡（八股 → 实作对照）
+
+| 主题 | 一句话答案 | 本仓验证点 |
+| --- | --- | --- |
+| YUV420 三种排布 | I420 = Y + U + V 三 plane；NV12 = Y + 交错 UV；NV21 = Y + 交错 VU | N3 转换对照 |
+| stride / pixelStride | `rowStride` 是行首到下一行首的字节数（含 padding），`pixelStride` 是相邻采样间距 | N3、M2 解码 |
+| PTS / DTS | PTS 是显示时间，DTS 是解码时间；有 B 帧时二者不同，解码器按 DTS 输入、按 PTS 输出 | N4 解码链路 |
+| TimeBase / 单位 | 媒体层时间戳以「微秒 + 轨道 TimeBase」表示；跨层换算统一到微秒 | M4、N4 |
+| MediaCodec 状态机 | configure → start → 输入/输出队列 → 输入 EOS → 输出 EOS → stop → release；不可跳步、不可重复 configure | N4 / N5 |
+| Buffer 归属 | `dequeueInputBuffer` 写完后 `queueInputBuffer`；`dequeueOutputBuffer` 用完后必须 `releaseOutputBuffer` | N4 / N5 |
+| MP4 封装 | `ftyp` 声明品牌、`moov` 存轨道与索引、`mdat` 存样本；`moov` 在前才支持边下边播 | N4 手写导出 |
+| 音画同步 | 音视频各自时间戳对齐显示时间轴，偏差 ≤ 1 帧；测量用抽帧 / 音频 RMS 对位或 PTS 比对 | M4 |
+| 内存峰值 | 解码先采样、逐帧释放、避免整段缓存；峰值用 `dumpsys meminfo` 观察 | M2 / M6 |
+| JNI 引用 | 局部引用随 native 方法返回回收，循环里大量创建要 `DeleteLocalRef`；跨线程 / 长期持有用全局引用 + 显式释放 | N2 |
+| 主线程与 ANR | 写盘、解码、导出都不得在主线程；UI 只做渲染与轻量状态更新 | M0 起沿用、M1 导出 |
+| Media3 限制 | `Composition` 不支持交叉淡化；图片项时长由 `setImageDurationMs` 决定；部分 `with*` 返回新实例 | M1 / M3 文档记录 |
+
+### 18.4 规范与协作经验（面试怎么讲）
+
+- **工程规范**：一句话是「质量靠门禁，不靠自觉」。可讲：ktlint（`.editorconfig` 与 IDE 共用）+ detekt 白名单式规则（阈值有理由，`maxIssues = 0`）+ `scripts/check.sh` 一键门禁 + CI 同口径；不为了变绿放宽阈值。
+- **证据纪律**：一句话是「没有执行证据就不说完成」。可讲：`Reasoning ≠ Evidence`，证据优先级（实际测试 > 构建 > 运行时复现 > 静态分析 > 推理）；未真机就写「未真机验证 + 剩余风险」；性能只认同设备同素材同口径。
+- **AI 协作**：一句话是「把上下文、流程、验证三件事制度化」。可讲：`.ai/` 工作流——项目画像（`project-profile.yml`）+ 项目事实层（`module-map` / `key-classes` / `api-contracts` / `conventions`）+ 任务分流（Simple / Normal / Complex）+ 角色门禁（测试签收 / 安全 / 性能）+ OpenSpec 规格（requirements → design → tasks → test-plan → review）+ stop conditions（新依赖 / 新权限 / 公共契约变更先上报）。
+- **AI 不可信清单**（能主动说出这些，面试里是加分项）：JNI 引用跨线程有效性、Buffer 有效期与所有权、YUV stride 计算、PTS / DTS 与 EOS、锁与回调顺序、设备编解码能力、Native 是否真的更快、第三方库许可证。
+- **排障方法**：定现象与口径 → 定位层级（容器 → 编解码 → 时间戳 → 渲染 / UI）→ 最小复现 → 修复 + 回归测试 → 写 `docs/notes/` 留档（可复述的案例 = 面试素材）。
+
+### 18.5 作品集与简历表达
+
+**三句话项目介绍（骨架，数字待里程碑补齐）**
+
+> MediaApp 是一个 Android 端「图片 + 音频 → 视频」的合成导出工具，用 Media3 Transformer / Effect 做图片序列、滤镜、时间线与音频处理，导出 H.264 + AAC 的 MP4。我负责从零搭建：独立 Gradle 工程、播放基线（MediaSessionService + Compose + StateFlow，16 个 JVM 单测）、ktlint/detekt 门禁与 CI。导出耗时 / 峰值内存 / 音画同步偏差等基线与优化对比记录在仓库 `docs/evidence/`。
+
+**简历 bullet 模板（每条一个证据，数字填空）**
+
+- 基于 Media3 Transformer + `Composition` 实现图片序列 + 音频合成导出 MP4（H.264 / AAC），在 `<机型>` 上 `<N>` 秒素材导出耗时 `<X>` 秒、峰值内存 `<Y>` MB。
+- 实现图片解码与效果管线（`ImageDecoder` / `inSampleSize` / EXIF / 自定义 `GlEffect`），4K 图输入峰值内存 `<Z>` MB 且无 OOM。
+- 设计时间线模型 `Clip` / `Timeline` + 纯函数 reducer，覆盖增删改排序与草稿恢复，单测 `<n>` 例。
+- 建立工程质量门禁：ktlint + detekt（白名单阈值）+ 一键 `check.sh` + GitHub Actions，主分支 0 告警；引入 AI 协作规范（`.ai/` 工作流 + stop conditions + 证据纪律）。
+
+**演示脚本（M1–M4 完成后，5 步 2 分钟）**
+
+1. 打开 App → 查看示例素材 / 生成的测试图（说明不申请存储权限、素材运行时生成）。
+2. 选图 / 设每张时长 / 加滤镜与文字 → 预览。
+3. 导出 → 展示进度与结果状态 → 系统播放器播放成片。
+4. 用 `adb` + `MediaExtractor` 展示轨道（H.264 + AAC）与时长误差。
+5. 打开 `docs/evidence/` 展示耗时 / 内存 / 同步偏差数据与一次优化前后对比。
+
+**仓库可读性清单**：README 有状态表 + 运行方式；`docs/` 有证据与笔记；提交是小步且有意义的 message；`AGENTS.md` / `.ai/` 展示工程规范与 AI 协作能力。
+
+### 18.6 JD 关键词对照（依据 §2 的招聘观察）
+
+| JD 关键词 | 岗位类型 | 本仓对应 | 当前准备度（2026-12-27） | 补强动作 |
+| --- | --- | --- | --- | --- |
+| Media3 / ExoPlayer / MediaSession | 音视频 / 播放 | M0 | ✅ 已有代码与单测，真机待勾选 | 勾 `m0-acceptance-checklist.md` C 部分 |
+| Media3 Transformer / Composition | 视频编辑 | M1 / M3 | 计划中 | 0.5 天 spike + M1 落地 |
+| MediaCodec / MediaMuxer / MediaExtractor | 音视频底层 | N4 / N5 | 计划中 | N4 手写解码 → 编码 → 封装对照 |
+| H.264 / H.265 / AAC / MP4 | 音视频底层 | M1–M2 / N4 | 计划中 | 导出后用 `MediaExtractor` / `ffprobe` 核对 |
+| OpenGL ES / Shader / EGL | 渲染 / 编辑 | M2 原理 / M5 / N6 | 计划中 | 先用 Media3 Effect，再补 GL 实验页 |
+| CameraX | 影像 / 相机 | M5 / N3 | 可选 | 仅在投影像岗时补 |
+| 音画同步 / 性能 / 内存 / 稳定性 | 全部 | M4 / M6 | 计划中 | 每里程碑记录 `docs/evidence/` |
+| NDK / JNI / C++ / CMake | 音视频 / Native | N1–N2 | 计划中 | 底层岗优先做（§16 第二行路线） |
+| FFmpeg | 音视频底层 | §7 选修 A | 未开始（诚实说未做） | 仅 JD 明确要求时做对照 spike |
+| 端侧 AI / OCR | 影像算法 | §7 选修 C | 未开始 | 非主线，不写进简历 |
+
+### 18.7 面试前自检清单
+
+- [ ] 能脱稿画出 §12 三条数据链路（图片 / 相机、视频解码导出、音频采集封装），并标出所有权与时间戳
+- [ ] §18.2 P0 十二域中至少 8 个能答出「原理 + 本仓怎么做的 + 踩过的坑」
+- [ ] 能讲 2 个完整案例：现象 → 定位层级 → 最小复现 → 修复 → 回归与证据
+- [ ] 能拿出至少 1 组真实性能 / 内存 / 同步数据（含设备、口径、Debug|Release）
+- [ ] 能讲清 AI 协作流程与「AI 不可信清单」
+- [ ] 能演示一个 APK（M1–M4 任一阶段）并解释导出文件的轨道与时长
+- [ ] 简历上的每个数字都能在 `docs/evidence/` 找到出处
+- [ ] 对不会的（FFmpeg / Vulkan / 端侧 AI）直接说没做过，并给出「如果要做我会怎么切入」
+- [ ] 能解释选型取舍：为什么主路径用 Media3 而不是手写 MediaCodec；什么时候才引入 FFmpeg
+
+### 18.8 时间窗口与投递节奏
+
+- **最小可投线**：M1–M2 完成（能演示「图片 + 音频 → MP4 + 滤镜」并有一组耗时 / 内存数据）——可投「Android 音视频 / 视频编辑」初级岗。
+- **覆盖剪辑类岗位**：M3–M4 完成（时间线、裁剪拼接、音频处理、音画同步数据）。
+- **覆盖要求 NDK / JNI 的岗位**：N1–N2 完成（`ImageBuffer` + `.so` + JNI 动态注册，能在真机讲清内存与引用）。
+- 投入节奏沿用 §6 / §13（下班 4–6h / 周）；求职期每周固定 30–60 分钟做「证据 → 口述 / 简历句」的改写，不额外加学新东西。
+
+### 18.9 与 AIWorkflow 技能的衔接
+
+| 阶段 | 使用技能（`.workbuddy/skills/` 薄壳 → `.ai/skills/` 真源） | 产出 |
+| --- | --- | --- |
+| 需求 / 规格 | `android-requirements`（+ `openspec` 模板） | `.ai/project/specs/<feature>/requirements.md`（EARS 验收 + 追溯矩阵） |
+| 方案设计 | `android-architecture` | `design.md`、`.ai/project/references/architecture.md` / `module-map.md` 更新 |
+| 任务拆分 | `task-breakdown` | `tasks.md`（子任务 + 角色 + 验收） |
+| 实现 | `implementation` / `android-feature-dev` | 代码 + 单测（符合 `conventions.md`） |
+| 测试 | `android-test-gen` / `testing` / `android-e2e-acceptance` | 单测 + 真机验收记录 |
+| 评审与收口 | `review` / `android-quality-release` / `android-performance` | 评审结论、`docs/evidence/<里程碑>.md`、`scripts/check.sh` 结果 |
+| 学习与面试复盘 | `learning` | `docs/notes/interview-<里程碑>.md`（3 个问题 + 我的回答 + 缺口） |
+| 画像 / 桥接维护 | `python .ai/scripts/detect_stack.py .`、`gen_bridges.py` | `project-profile.yml`、`.workbuddy/skills/` |
+
+> 说明：`.ai/project/specs/` 是运行时生成目录（当前为空）；**每完成一个里程碑，至少留一份规格 + 一份证据 + 一张面试卡**，这就是求职时能直接拿出来的「规范 + 经验」材料。
