@@ -1,0 +1,19 @@
+===== MediaApp scenario=m1_controller at 2026-12-27 18:31:57 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+progress=[0,6,31,39,60,81,89,99,100]
+states=IDLE:0 -> RUNNING:0 -> RUNNING:6 -> RUNNING:31 -> RUNNING:39 -> RUNNING:60 -> RUNNING:81 -> RUNNING:89 -> RUNNING:99 -> RUNNING:100
+[PASS] 终态为 SUCCEEDED — status=SUCCEEDED
+[PASS] 完成时进度为 100 — progress=100
+[PASS] 完成文案 — message=导出成功
+[PASS] 进度出现中间值 1..99 — samples=[0, 0, 6, 31, 39, 60, 81, 89, 99, 100]
+[PASS] 进度单调不减 — samples=[0, 0, 6, 31, 39, 60, 81, 89, 99, 100]
+output=media-export-20261227-183157.mp4 size=628310B durationMs=12000
+  resolution=640x360 video=video/avc audio=audio/mp4a-latm
+[PASS] 文件命名符合约定 — fileName=media-export-20261227-183157.mp4
+[PASS] 文件位于 exports 目录 — dir=exports
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 容器时长 12s（±1 帧） — durationMs=12000
+[PASS] 分辨率 640x360 — 640x360
+[PASS] 视频编码 video/avc — video/avc
+[PASS] 音频编码 audio/mp4a-latm — audio/mp4a-latm
+result=PASS

@@ -54,8 +54,9 @@ dependencies {
     // 播放内核 + MediaSession：M0 音频基线（M1 起加 media3-transformer / effect）
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.session)
-    // M1 spike（2026-12-27）：图片序列 + 音频 → MP4 导出；media3-effect 留到 M2
+    // M1：图片序列 + 音频 → MP4 导出；M2：media3-effect（缩放/旋转/色彩/叠加文字）
     implementation(libs.androidx.media3.transformer)
+    implementation(libs.androidx.media3.effect)
 
     testImplementation(libs.junit)
 }

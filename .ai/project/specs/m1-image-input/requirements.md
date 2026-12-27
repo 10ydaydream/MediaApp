@@ -11,7 +11,7 @@
 task_router:
   mode: normal                         # 多文件（libs.versions.toml + pipeline/ spike + docs/notes/），需探索与真机验证；单阶段 0.5 天、不改架构 → 非 Complex
   risk: medium                         # 新增依赖 + 真机导出；只写 filesDir，无权限 / 隐私风险
-  ambiguity: low                       # 范围与验收由 M1 计划给定；剩余为 TBD 列表（3 项待人类确认）
+  ambiguity: low                       # 范围与验收由 M1 计划给定；TBD-0/2/4 已确认（A），TBD-3 按实测口径修订（见笔记 §7.1）
   architecture_impact: low             # 新增计划中的 pipeline/ 包（首个文件）；不改已有包边界与公开签名
   open_spec: optional                  # 0.5 天 spike，本 requirements 留档即可；不需要完整 OpenSpec 套件
   verification_level: standard         # 单测（若有纯逻辑）+ 构建门禁 + 真机导出证据（Standard 下媒体行为必须真机）

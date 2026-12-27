@@ -5,6 +5,7 @@
 > 实施小偏差：Task 3 的 `ExportOutcome` 增加 `NoCallback` 分支、`ExportRequest` 增加 `cancelAfterMs`（design.md §6）；Task 6 每个场景前需 `am force-stop`（笔记 §7.5）。
 > 角色：开发 Dev 实施；架构 Tech Lead 审依赖 / 包落位；测试 Test 签收真机导出证据。
 > 前置：TBD-0（只加 `media3-transformer`）、TBD-2（保留为 `pipeline/` 骨架）、TBD-4（有真机）已确认（2026-12-27）。
+> **后续（2026-12-27 M1 正式阶段）**：Task 2 的 `StillFrameSpec` 与 Task 4 的 `SpikeRunner` / `m1_spike_mode` 钩子已删除；正式导出见 `pipeline/`（`ExportModels` / `ImageSequenceExporter` / `ExportController` 等）与 `docs/evidence/m1.md`。本文件保留为 spike 历史记录。
 
 ## Task 1：加依赖与依赖表登记（R1.1）
 

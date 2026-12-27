@@ -4,6 +4,7 @@
 > 状态说明：`待验证` = 尚未执行；`已通过` = 证据已落文件；`未达标` = 实测不符合，需记录偏差与决策；`N/A` = 按 TBD 结论裁剪。
 > 每条最终须在「证据位置」给出**可复现路径**（笔记章节 / 命令 / 文件），不得只写「已验证」。
 > 证据目录：`docs/evidence/m1-spike/`（`spike-report.txt` 五次运行报告 / `logcat-export-final.txt` / `device-files.txt`）+ `docs/notes/m1-transformer-spike.md`。
+> **后续（2026-12-27 M1 正式阶段）**：本规格只覆盖 0.5 天 spike；spike 的 `StillFrameSpec` / `SpikeRunner` 已在正式阶段删除，`ImageSequenceExporter` / `ExportRequest` / `ExportOutcome` 已按正式需求重写（见 `docs/evidence/m1.md`、`docs/notes/m2-image-effects.md`）；本文件保留为 spike 的历史证据索引，不回填正式阶段需求。
 
 ## 1. 需求 → 落点 → 验证矩阵
 

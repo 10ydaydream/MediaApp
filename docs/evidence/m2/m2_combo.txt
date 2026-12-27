@@ -1,0 +1,31 @@
+===== MediaApp scenario=m2_combo at 2026-12-27 18:36:02 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+progress=[25,60,66,73,79,85,91,97,99,100]
+memory: pssKb start=59087 peak=81087 end=72015; javaUsedMb=3 javaMaxMb=384 nativeAllocMb=14
+outcome=Completed elapsed=3790ms size=655170B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m2-combo-1798367762268.mp4 exists=true length=655170
+[PASS] 输出文件存在且大小一致 — exists=true length=655170 size=655170
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+frame@6000ms (combo) 640x360
+  combo left=(115,97,66) right=(99,85,57) expected≈(115,98,69)/(99,84,59)
+[PASS] 组合：左右都满足 R>G>B — left=(115,97,66) right=(99,85,57)
+[PASS] 组合：着色比例 G/R≈0.85、B/R≈0.60 — left=(115,97,66) right=(99,85,57)
+[PASS] 组合：旋转 180 后左端比右端亮 — leftR=115 rightR=99
+  combo brightBottom=1170
+[PASS] 组合：底部出现白色叠加文字 — brightBottom=1170
+result=PASS

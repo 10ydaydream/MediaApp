@@ -1,0 +1,64 @@
+===== MediaApp M1 真机 UI 走查（uiautomator 文本 / Intent 记录）=====
+device=HUAWEI PCT-AL10, Android 10, API 29, 物理屏 1080x2310
+build=debug app/build/outputs/apk/debug/app-debug.apk（com.daydreaminger.mediaapp）
+time=2026-12-27 18:47–18:52
+方式：adb shell input tap（物理像素坐标）+ uiautomator dump 文本 + dumpsys activity；截图只作本地核对，不入库（二进制素材禁令）
+
+[步骤 1] 冷启动 → 初始态（idle）
+命令：am force-stop com.daydreaminger.mediaapp → am start -n com.daydreaminger.mediaapp/.MainActivity → uiautomator dump
+界面文本（含 bounds）：
+  MediaApp [60,165][448,257]
+  M1 · 播放服务已连接，可播放并导出示例视频 [60,269][907,341]
+  示例音轨 1 · 440 Hz [135,431][601,503]
+  导出视频 [60,1884][249,1956]
+  4 张测试图 × 3 秒 + 示例音轨 → MP4（640×360 · 30fps） [60,1962][1020,2106]
+  导出示例视频 [132,2172][385,2193]
+  （导出卡片位于播放控制条下方、同一屏内，无新增导航）
+
+[步骤 2] 点「导出示例视频」（tap 258 2155）→ 运行态（约 0.7s 后截图核对）
+界面文本：
+  正在导出视频… 63%
+  取消导出
+  （LinearProgressIndicator 进度条 + 百分比文案 + 「取消导出」TextButton；「取消导出」按钮中心约 (922, 2201)）
+
+[步骤 3] 等待 → 成功态（约 1.5–4s）
+logcat: MediaAppExport: onCompleted elapsed=1450ms size=628310
+界面文本（含 bounds）：
+  导出成功 [60,1884][225,1956]
+  media-export-20261227-184750.mp4 [60,1968][803,2040]
+  时长 12.0 秒 · 640×360 · 613.6 KB [60,2046][692,2118]
+  打开成片 [132,2172][301,2193]
+  再次导出 [433,2172][590,2193]
+  （613.6 KB = 628,310 B；时长取容器时长 12000ms）
+
+[步骤 4] 点「再次导出」（tap 511 2180）×2 → 连续两次成功
+  18:48:11 → media-export-20261227-184811.mp4（628,310 B，logcat onCompleted elapsed=1450ms size=628310）
+  18:48:21 → media-export-20261227-184821.mp4（628,310 B）
+
+[步骤 5] 点「打开成片」（tap 216 2180）→ 系统选择器
+dumpsys activity activities:
+  ResumedActivity: com.huawei.android.internal.app/.HwResolverActivity
+  intent={act=android.intent.action.VIEW dat=content://com.daydreaminger.mediaapp.fileprovider/exports/media-export-20261227-184821.mp4 typ=video/mp4 flg=0x10800001 cmp=com.huawei.android.internal.app/.HwResolverActivity}
+uiautomator 文本（系统选择器，非应用界面）：
+  使用以下方式打开 / 保存至云空间 / 华为视频 / 视频播放器
+  （本机有多个可处理 video/mp4 的应用 → 系统弹出选择器而非直接进入某个播放器；FileProvider 授权读 + ACTION_VIEW(typ=video/mp4) 已生效）
+KEYCODE_BACK 关闭选择器 → ResumedActivity 回到 com.daydreaminger.mediaapp/.MainActivity
+
+[步骤 6] UI 取消：点「再次导出」（tap 511 2180）后 0.2s 内点「取消导出」（tap 920 2200）
+界面文本（取消态）：
+  已取消导出，未留下残留文件 [60,2052][594,2124]
+  重新导出 [96,2172][253,2193]
+exports 目录：无新增文件（最新仍为 18:50:13 的 media-export-20261227-185013.mp4）
+备注：前两次尝试（tap 900 2140 / tap 922 2100）未命中按钮（按运行态截图换算「取消导出」中心在 (922, 2201)，属于点偏不是超时）；
+      后台场景 m1_cancel 已独立验证取消逻辑（见 docs/evidence/m1/m1_cancel.txt）。
+
+[步骤 7] 点「重新导出」（tap 174 2182）→ 成功
+界面文本：
+  导出成功
+  media-export-20261227-185052.mp4
+  时长 12.0 秒 · 640×360 · 613.6 KB
+  exports 目录：media-export-20261227-185052.mp4 628,310 B
+
+[步骤 8] 再次 force-stop + 启动 → 回到初始态（导出示例视频按钮），证明状态不残留
+结论：UI 路径 idle → RUNNING（进度 + 取消）→ SUCCEEDED（结果 + 打开成片 + 再次导出）→ 打开成片（系统选择器）
+      → 再次导出 → RUNNING → 取消（CANCELLED 文案 + 重新导出）→ 重新导出 → SUCCEEDED 全部在真机点通。

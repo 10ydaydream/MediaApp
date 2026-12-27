@@ -2,7 +2,7 @@
 
 > 规格类型：android-requirements 产物（brief + requirements + traceability）
 > 里程碑：M1「最小合成导出：图片序列 + 音频 → MP4」的**第 0 步 spike**（docs/practice-plan.md §5 M1 第 3 条）
-> 日期：2026-12-27 ｜ 角色：产品（需求定义）｜ 状态：**draft，待人类确认 TBD-0 / TBD-2 / TBD-4**
+> 日期：2026-12-27 ｜ 角色：产品（需求定义）｜ 状态：**done**（TBD-0 = 只加 `media3-transformer`、TBD-2 = 保留 `pipeline/` 骨架、TBD-4 = 有真机，已由人类确认；实施与取证见 `requirements.md` / `traceability.md` / `docs/notes/m1-transformer-spike.md`；spike 代码已在 M1 正式阶段按正式需求重写）
 
 ## 1. 产品意图（Goal）
 

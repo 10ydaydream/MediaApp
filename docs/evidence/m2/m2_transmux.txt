@@ -1,0 +1,39 @@
+===== MediaApp scenario=m2_transmux at 2026-12-27 18:38:04 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+outcome=Completed elapsed=3525ms size=628310B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m2-transmux-source-1798367884653.mp4 exists=true length=628310
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+source size=628310B center=(41,142,222)
+transmux ok=true timedOut=false elapsed=770ms size=628310B exists=true
+  result video=video/avc 640x360 frames=360 videoEncoder=null audio=audio/mp4a-latm audioEncoder=null approxDurationMs=11966
+reencode ok=true timedOut=false elapsed=4220ms size=647979B exists=true
+  result video=video/avc 640x360 frames=356 videoEncoder=OMX.hisi.video.encoder.avc audio=audio/mp4a-latm audioEncoder=null approxDurationMs=11966
+[PASS] 转封装完成 — ok=true size=628310
+[PASS] 重编码完成 — ok=true error=null
+[PASS] 转封装未调用编码器 — videoEncoder=null audioEncoder=null
+[PASS] 重编码调用了视频编码器 — videoEncoder=OMX.hisi.video.encoder.avc
+[PASS] 转封装耗时 < 重编码耗时 — transmux=770ms reencode=4220ms
+[PASS] 转封装体积与源成片接近（±10%） — source=628310 copy=628310
+samples source=(41,142,222) copy=(41,142,222) reencode=(41,142,206)
+[PASS] 转封装画面与源一致（±2） — copy=(41,142,222) source=(41,142,222)
+[PASS] 重编码蓝通道按 ×0.9 下降 — reencodeB=206 sourceB=222
+reencode tracks=[audio/mp4a-latm:11981496us:0x0, video/avc:12000000us:640x360]
+[PASS] 重编码仍为 H.264 + AAC 双轨
+[PASS] 重编码视频轨仍为 12s（±1 帧） — durationUs=12000000
+result=PASS

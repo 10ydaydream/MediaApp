@@ -1,0 +1,10 @@
+===== MediaApp scenario=m1_open at 2026-12-27 18:39:03 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+[PASS] 打开前导出成功 — outcome=Completed(summary=ExportSummary(outputFile=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-open-1798367943875.mp4, elapsedMs=3286, durationMs=11966, sizeBytes=628310, video=VideoInfo(mimeType=video/avc, width=640, height=360, frameCount=360, encoderName=OMX.hisi.video.encoder.avc), audio=AudioInfo(mimeType=audio/mp4a-latm, sampleRate=22050, channelCount=1, encoderName=c2.android.aac.encoder)))
+authority=com.daydreaminger.mediaapp.fileprovider uri=content://com.daydreaminger.mediaapp.fileprovider/exports/m1-open-1798367943875.mp4
+[PASS] FileProvider 生成 content:// URI — uri=content://com.daydreaminger.mediaapp.fileprovider/exports/m1-open-1798367943875.mp4
+openVideo=true
+[PASS] 系统播放器 Intent 已发出 — openVideo=true
+result=PASS

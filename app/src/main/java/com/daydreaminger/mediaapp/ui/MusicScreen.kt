@@ -33,16 +33,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.daydreaminger.mediaapp.pipeline.ExportUiState
 import com.daydreaminger.mediaapp.playback.MusicFormat
 import com.daydreaminger.mediaapp.playback.PlaybackUiState
 import com.daydreaminger.mediaapp.playback.QueueNavigator
 
 /**
- * M0 的单页界面：曲目列表 + 底部控制条。
+ * 单页界面：曲目列表 + 底部播放控制条 + M1 导出卡片。
  *
- * 刻意做成「无状态 Composable + 回调」：状态来自 [PlaybackUiState]，命令通过 lambda 上抛，
- * 界面本身不碰播放器。这样界面既能在 Preview 里渲染任意状态，也能在 Robolectric 下断言。
- * 图标用文本符号而不是图标库：M0 不值得为四个按钮引入 `material-icons-extended`（几 MB）。
+ * 刻意做成「无状态 Composable + 回调」：状态来自 [PlaybackUiState] / [ExportUiState]，命令通过 lambda 上抛，
+ * 界面本身不碰播放器或导出器。这样界面既能在 Preview 里渲染任意状态，也能在 Robolectric 下断言。
+ * 图标用文本符号而不是图标库：不值得为几个按钮引入 `material-icons-extended`（几 MB）。
  */
 @Composable
 fun MusicScreen(
@@ -54,6 +55,10 @@ fun MusicScreen(
     onSeek: (Long) -> Unit,
     onCycleRepeat: () -> Unit,
     onRequestNotificationPermission: (() -> Unit)?,
+    exportState: ExportUiState,
+    onExport: () -> Unit,
+    onCancelExport: () -> Unit,
+    onOpenExport: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -90,6 +95,13 @@ fun MusicScreen(
                 onSeek = onSeek,
                 onCycleRepeat = onCycleRepeat,
             )
+
+            ExportPanel(
+                state = exportState,
+                onExport = onExport,
+                onCancel = onCancelExport,
+                onOpen = onOpenExport,
+            )
         }
     }
 }
@@ -106,9 +118,9 @@ private fun Header(state: PlaybackUiState, onRequestNotificationPermission: (() 
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = if (state.ready) {
-                "M0 · 播放服务已连接，按 Home 键后应继续播放"
+                "M1 · 播放服务已连接，可播放并导出示例视频"
             } else {
-                "M0 · 正在连接播放服务…"
+                "M1 · 正在连接播放服务…"
             },
             fontSize = 13.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

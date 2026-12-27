@@ -1,0 +1,44 @@
+===== MediaApp scenario=m2_effects at 2026-12-27 18:35:00 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+clips=着色:3000ms, 灰度:3000ms, 旋转180:3000ms, 缩放2x+文字:3000ms total=12000ms
+progress=[6,28,36,56,64,84,97,99,100]
+memory: pssKb start=59109 peak=81675 end=74587; javaUsedMb=3 javaMaxMb=384 nativeAllocMb=15
+outcome=Completed elapsed=3778ms size=622604B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m2-effects-1798367701046.mp4 exists=true length=622604
+[PASS] 输出文件存在且大小一致 — exists=true length=622604 size=622604
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+frame@1500ms (tint) 640x360
+  tint center=0xFF214D00 (33,77,0) expected≈(30,68,0)
+[PASS] 着色(G×0.5) 后中心约 (30,68,0) — (33,77,0)
+frame@4500ms (grayscale) 640x360
+  gray left=0xFF5A5D5A (90,93,90) right=0xFF737573 (115,117,115)
+[PASS] 灰度后左右取样 R≈G≈B — left=(90,93,90) right=(115,117,115)
+[PASS] 灰度右端（原蓝）比左端（原红）亮 — leftR=90 rightR=115
+frame@7500ms (rotate180) 640x360
+  rotate180 left=0xFF3186D6 right=0xFFCE2C42
+[PASS] 旋转 180 后左端偏蓝 — left=0xFF3186D6
+[PASS] 旋转 180 后右端偏红 — right=0xFFCE2C42
+frame@10500ms (zoom+text) 640x360
+  zoom left=(165,65,99) center=(123,89,140) right=(90,109,181)
+[PASS] 缩放中心 ≈ (130,97,141) — (123,89,140)
+[PASS] 缩放左端 ≈ (174,79,101) — (165,65,99)
+[PASS] 缩放右端 ≈ (85,114,180) — (90,109,181)
+  text brightBottom=1173 brightTopLeft=0
+[PASS] 底部出现白色叠加文字 — brightBottom=1173
+[PASS] 顶部无叠加文字 — brightTopLeft=0
+result=PASS

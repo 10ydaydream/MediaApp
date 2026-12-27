@@ -14,18 +14,19 @@
 - Architecture style: `detected:MVVM`（2026-12-27 运行 `python .ai/scripts/detect_arch.py .`：MVVM 信号 4 个 StateFlow，MVI 信号 0；M0 形态是「状态持有者 + StateFlow + Composable 渲染 state」）。M3 时间线若采用 Intent/Reducer 契约，须先与用户确认后再改本字段。
 - Dependency injection: 无 DI 框架。应用内对象在 `MainActivity` 用 `remember { PlaybackConnection(context) }` 创建并随 composition 释放；不擅自引入 Hilt / Koin。 <!-- 出处: MainActivity.kt -->
 - Network stack: 无（离线工程，**不引入网络库**） <!-- 出处: gradle/libs.versions.toml 无网络依赖 -->
-- Database / storage: 仅应用私有目录文件——`filesDir/demo-audio/*.wav`（M0 `ToneLibrary` 运行时生成）；`filesDir/exports/*.mp4` + `filesDir/exports/spike-report.txt` + `filesDir/spike-stills/*.png`（2026-12-27 M1 spike 已落地）；M3 规划 `filesDir/` 下草稿 JSON。无 Room / DataStore / 网络存储。
-- Image loading: 无第三方图片库。M2 规划平台 `ImageDecoder`（API 28+）/ `BitmapFactory` 回退 + 采样上限。 <!-- 出处: docs/practice-plan.md M2 -->
+- Database / storage: 仅应用私有目录文件——`filesDir/demo-audio/*.wav`（`ToneLibrary`）；`filesDir/test-images/*.png`（`TestImageLibrary`）；`filesDir/exports/media-export-<ts>.mp4` + `filesDir/normalized/*.png`（M1/M2 导出产物与归一化中间图）；`filesDir/reports/<scenario>.txt`（仅 debug 取证）。对外分享只经 `FileProvider`（`${applicationId}.fileprovider`，`res/xml/file_paths.xml` 仅暴露 `exports/`）。无 Room / DataStore / 网络存储。
+- Image loading: 无第三方图片库。`image/ImageSourceDecoder`：API 28+ `ImageDecoder`（`ALLOCATOR_SOFTWARE` + `setTargetSize`）/ API 23–27 `BitmapFactory` + `inSampleSize`；`image/ImageGeometry` 纯函数（`fitWithin` / `sampleSizeFor` / `exifRotationDegrees`）；M2 已落地（EXIF 镜像未处理、低版本分支未真机验证）。 <!-- 出处: docs/evidence/m2.md; image/ -->
 - Analytics / logging facade: 无。用 `android.util.Log`；不引入埋点 SDK。
 - Design system package or module: 无独立设计系统模块；`ui/` 内直接用 Material 3，主题为 `Theme.MediaApp`。 <!-- 出处: app/src/main/res/values/themes.xml; AndroidManifest.xml android:theme -->
 - Feature flag provider: 无。
 - Verification commands:
-  - Unit tests: `./gradlew :app:testDebugUnitTest`（当前 22 例：`QueueNavigatorTest` 10 + `MusicFormatTest` 6 + `StillFrameSpecTest` 6，全为 JVM 单测）
-  - Android tests: 未接入 instrumentation 测试（无 `androidTest`）；真机验收按 `docs/m0-acceptance-checklist.md` 勾选；导出真机验证按 `docs/notes/m1-transformer-spike.md` §1 命令（每场景前 `am force-stop`，设备需解锁亮屏）
+  - Unit tests: `./gradlew :app:testDebugUnitTest`（当前 49 例：`QueueNavigatorTest` 10 + `MusicFormatTest` 6 + `ImageGeometryTest` 11 + `TestImageLibraryTest` 4 + `ExportModelsTest` 8 + `ExportNamingTest` 4 + `ExportErrorMessagesTest` 2 + `ExportFormatTest` 4，全为 JVM 单测）
+  - Android tests: 未接入 instrumentation 测试（无 `androidTest`）；真机验收按 `docs/m0-acceptance-checklist.md` 勾选；M1/M2 真机验证按 `docs/evidence/m1.md` §1 / `docs/evidence/m2.md`（debug-only `ScenarioActivity --es scenario <name>`，每场景前 `am force-stop`，设备需解锁亮屏）
   - Lint: `./gradlew :app:ktlintCheck` + `./gradlew :app:detekt`
   - Assemble: `./gradlew :app:assembleDebug`；release 为 `./gradlew :app:assembleRelease`（M6 起启用 R8）
   - 一键门禁: `bash scripts/check.sh`（`--release` 追加 `assembleRelease`）；CI 同口径见 `.github/workflows/ci.yml`
 - Plan / evidence docs: 计划唯一真源 `docs/practice-plan.md`；验收证据 `docs/evidence/<里程碑>.md`；实验与限制 `docs/notes/`。 <!-- 出处: docs/practice-plan.md §8、§15 -->
+- last_verified: `2026-12-27`（M1 正式 + M2 收尾后核对；事实变化时同步本文件并更新此日期） <!-- 出处: 本文件；.ai/project/references/module-map.md; .ai/project/project-profile.yml -->
 
 ## Baseline Module Boundary Policy
 
@@ -34,18 +35,20 @@
 
 包归属基线：
 
-- `com.daydreaminger.mediaapp`（根）：`MainActivity`——应用入口、主题包裹、通知权限引导。
+- `com.daydreaminger.mediaapp`（根）：`MainActivity`——应用入口、主题包裹、通知权限引导、`PlaybackConnection` 与 `ExportController` 生命周期、「打开成片」。
 - `...playback`：播放侧状态与平台服务（`PlaybackService`、`PlaybackConnection`、`QueueNavigator`、`MusicFormat`）。
-- `...library`：本地素材生成与模型（`ToneLibrary`、`DemoTrack`）。
-- `...ui`：Compose 画面与组件（`MusicScreen`）。
-- `...pipeline`（**2026-12-27 已存在**，M1 spike 骨架）：导出编排——`StillFrameSpec` / `SpikeStills`（纯模型）、`ImageSequenceExporter`（+ `ExportRequest` / `ExportOutcome` / `TrackInfo` / `SampledFrame` / `MediaProbe`）、`SpikeRunner`（spike-only，正式阶段删或收编）。
-- 规划中（M1 正式–M6）：`image/`（解码与效果链，M2）、`timeline/`（M3）、`audio/`（M4）、`camera/` 或 `render/`（M5）、`native/`（C++/JNI/CMake，N1–N2 起）。
+- `...library`：本地素材生成与模型（`ToneLibrary`、`DemoTrack`、`TestImageLibrary`、`TestImageSpec`、`TestImage`）。
+- `...ui`：Compose 画面与组件（`MusicScreen`、`ExportPanel`）。
+- `...pipeline`（**M1 正式 + M2 已完成**）：导出编排——`ExportModels`（`ExportClip`/`ExportRequest`/`ExportSummary`/`ExportOutcome`/`VideoInfo`/`AudioInfo`）、`ExportNaming`、`ExportErrorMessages`、`ExportFormat`、`ExportProbe`、`ImageSequenceExporter`、`ExportUiState`（+`ExportStatus`/`ExportOutput`）、`ExportController`、`ExportIntents`。
+- `...image`（**M2 已存在**）：`ImageGeometry`、`ImageSourceDecoder`、`ImageEffects`（+`CropRegion`/`Tint`）、`EffectChainBuilder`。
+- `...dev`（**仅 `app/src/debug/java`，release 不含**）：`ScenarioActivity` / `ScenarioRunner` / `ScenarioSupport` / `ExportScenarios` / `EffectScenarios` / `TransmuxScenario` 真机取证框架；`app/src/debug/AndroidManifest.xml` 注册 `ScenarioActivity` 并为 `MainActivity` 加 `showWhenLocked`/`turnScreenOn`（仅 debug）。
+- 规划中（M3–M6 与 N 轨道）：`timeline/`（M3）、`audio/`（M4）、`camera/` 或 `render/`（M5）、`native/`（C++/JNI/CMake，N1–N2 起）。
 
 通用默认规则（在单模块内同样成立）：
 
 - UI 只渲染不可变 state 并发出事件回调，不承载业务规则。
 - 纯函数（队列导航、时间/进度格式化、时间线 reducer、参数模型）不依赖 Android 框架，必须可在 JVM 单测。
-- 副作用集中在一处：平台服务（`PlaybackService`）、状态持有者（`PlaybackConnection`）、导出编排（`pipeline/ImageSequenceExporter`，`@UnstableApi` 只出现在 `pipeline/`）。
+- 副作用集中在一处：平台服务（`PlaybackService`）、状态持有者（`PlaybackConnection` / `ExportController`）、导出编排（`pipeline/ImageSequenceExporter`，`@UnstableApi` 只出现在 `pipeline/` 与 `image/EffectChainBuilder`）。
 - 不新增 layer-first 顶层目录（不建 `util/`、`manager/`、`model/` 这类大杂烩包名；按媒体域分包）。
 - 跨包复用前先评估：只有出现第二个真实调用方才抽出共享组件；否则留在原包并保持 `internal`。
 
@@ -63,12 +66,12 @@
 
 分包策略为按媒体域分包（Package By Feature 的单模块变体）；骨架与反模式见 `.ai/project/references/package-structure.md`。
 
-- Packaging strategy: `Package By Feature`（顶层按媒体域：`playback/`、`library/`、`ui/`、`pipeline/`（spike 骨架），规划 `image/`、`timeline/`、`audio/`、`native/`）；**不可改为 layer-first**
+- Packaging strategy: `Package By Feature`（顶层按媒体域：`playback/`、`library/`、`ui/`、`pipeline/`、`image/` 已存在；规划 `timeline/`、`audio/`、`camera|render/`、`native/`；取证 `app/src/debug/.../dev/` 仅 debug）；**不可改为 layer-first**
 - Modularization stage: `single-module PBF`（仅 `:app`）
 - Feature root path pattern: `app/src/main/java/com/daydreaminger/mediaapp/<domain>/`
 - Feature api module pattern: 未拆模块、未拆 `api`/`impl`；跨包只暴露必要 `public` 符号并登记到 `key-classes.md`
 - Core module list: 无（没有 `:core:*`；`library/` 与将来的 `native/` 承载共享能力）
-- Existing features: `playback`（M0 播放）、`library`（示例音轨生成）、`ui`（播放界面）、`pipeline`（M1 spike 导出骨架，含 `SpikeRunner` 临时编排）；测试在 `app/src/test/java/com/daydreaminger/mediaapp/{playback,pipeline}/`
+- Existing features: `playback`（M0 播放）、`library`（示例音轨 + 测试图生成）、`ui`（播放界面 + 导出卡片）、`pipeline`（M1/M2 导出编排）、`image`（M2 解码 + 效果链）；取证 `app/src/debug/java/com/daydreaminger/mediaapp/dev/`（仅 debug）；测试在 `app/src/test/java/com/daydreaminger/mediaapp/{playback,pipeline,image,library}/`
 - Cross-feature communication mechanism: 同进程直接调用 + `StateFlow` 下发状态、回调上抛事件；不使用事件总线 / 路由库
 - Route registry entry: 无导航库、无路由表；单 Activity，页面切换由 Compose 状态决定（M3 起如需导航，先确认）
 - Feature DI binding location: 无 DI；`MainActivity` 内 `remember { PlaybackConnection(context) }`
@@ -93,7 +96,7 @@
 - 纯函数工具对象：`{Domain}Navigator` / `{Domain}Format`（`object` + 无状态函数）
 - 素材 / 库：`{Name}Library`（如 `ToneLibrary`）与模型 `DemoTrack`
 - 测试：与生产类同名 + `Test` 后缀，位于 `app/src/test/java/com/daydreaminger/mediaapp/<domain>/`；测试方法用反引号描述行为（`` fun `next wraps to the first item when repeat is all`() ``）
-- 导出器命名（2026-12-27 现况）：`pipeline/` 下已落 `StillFrameSpec` / `SpikeStills`（纯模型）、`ImageSequenceExporter`（+ `ExportRequest` / `ExportOutcome`）；`SpikeRunner` 仅 spike 用（正式阶段删或收编）；M1 正式阶段再确认是否把 `ExportRequest` 改名 `ExportConfig`（改名先确认，属公开符号变更）
+- 导出器命名（2026-12-27 M1 正式已定）：`pipeline/` 下 `ImageSequenceExporter`（导出器）+ `ExportModels`（`ExportClip` / `ExportRequest` / `ExportSummary` / `ExportOutcome` / `VideoInfo` / `AudioInfo`）+ `ExportController`（状态机）+ `ExportUiState`（+`ExportStatus` / `ExportOutput`）+ `ExportIntents` + 纯函数对象 `ExportNaming` / `ExportErrorMessages` / `ExportFormat` + 验证工具 `ExportProbe`；M2 的 `image/` 为 `ImageGeometry` / `ImageSourceDecoder` / `ImageEffects`（+`CropRegion` / `Tint`）/ `EffectChainBuilder`。spike 的 `StillFrameSpec` / `SpikeRunner` 已删除（历史见 `docs/notes/m1-transformer-spike.md`）；再改这些公开符号名属 stop condition。
 - 里程碑版本：`versionName` 形如 `0.1.0-m0`；M1 起按需 `v0.2.0-m1`
 - 提交信息：Conventional Commits，`type(scope): subject`（`feat / fix / docs / refactor / perf / test / chore / ci / build`）
 
@@ -109,7 +112,8 @@
 
 - 依赖版本**只能改 `gradle/libs.versions.toml`**，不要在 `build.gradle.kts` 写死版本字符串；不擅自升级 AGP 8.11.1 / Kotlin 2.2.0 / Media3 1.11.x。
 - 新增第三方库必须记录：版本、Android 支持范围、ABI、维护状态、许可证、选择理由，并写入 `docs/practice-plan.md` §4 的依赖说明表。
-- 已加入（2026-12-27 M1 spike，经用户确认）：`androidx.media3:media3-transformer:1.11.1`（Apache-2.0、ABI 无关、仅 `version.ref = "media3"` 一行；`media3-effect` 目前为其传递依赖，M2 需要浅层 API 时再显式登记）。M6 前不引入 FFmpeg / OpenCV / libyuv（属 N 轨道或 §7 选修，引入前单独确认并做许可证审查）。
+- 已加入（2026-12-27 M1 spike，经用户确认）：`androidx.media3:media3-transformer:1.11.1`（Apache-2.0、ABI 无关、仅 `version.ref = "media3"` 一行）。
+- 已显式声明（2026-12-27 M2，按默认推荐方案执行，用户跳过确认）：`androidx.media3:media3-effect:1.11.1`（同 `version.ref = "media3"`；此前仅随 transformer 传递引入，显式声明后 `image/EffectChainBuilder` 直接依赖 `Crop` / `RgbFilter` / `RgbAdjustment` / `Presentation` / `OverlayEffect` / `BitmapOverlay` / `ScaleAndRotateTransformation`）。M6 前不引入 FFmpeg / OpenCV / libyuv（属 N 轨道或 §7 选修，引入前单独确认并做许可证审查）。
 - 不引入 Toolkit 的 convention 插件或源码复制；需要 Toolkit 门面能力时按 AndroidToolkit ADR_002 通过 JitPack tag 引入（当前 M0 无此依赖）。
 - 新增质量工具（Konsist / ArchUnit 等）同样按「新增依赖」处理。
 
@@ -138,7 +142,7 @@ bash scripts/check.sh --release  # 追加 assembleRelease（M6 起）
 2. 引入 NDK / CMake / `.so` / 新 ABI，或改动 `externalNativeBuild`（N1–N2 阶段）。
 3. 新增 Gradle 模块、拆分 `api` / `impl`、跨包大迁移。
 4. 新增 Android 权限，或把读写位置从应用私有目录（`filesDir`）改为公共存储 / MediaStore / 相册写回。
-5. 修改公开 API 签名：`PlaybackConnection`（含 `PlaybackUiState` 字段语义）、`PlaybackService`、`ToneLibrary.ensureDemoTracks`、`QueueNavigator`、`MusicFormat`。
+5. 修改公开 API 签名：`PlaybackConnection`（含 `PlaybackUiState` 字段语义）、`PlaybackService`、`ToneLibrary.ensureDemoTracks`、`QueueNavigator`、`MusicFormat`、`TestImageLibrary`、`ExportController`（含 `ExportUiState` / `ExportStatus` / `ExportOutput` 字段语义）、`ImageSequenceExporter.export`、`ExportModels`（`ExportClip`/`ExportRequest`/`ExportOutcome`）、`ImageEffects`（含 `CropRegion`/`Tint`）。
 6. 切换架构范式（`detected:MVVM` ↔ MVI）或引入 ViewModel / DI / 导航库。
 7. 引入 FFmpeg / OpenCV / libyuv / Oboe 等原生依赖（许可证 + ABI 审查）。
 8. 发布动作：改 `versionName` / `versionCode`、打 tag、启用 R8 / `minifyEnabled`、改签名配置。
@@ -177,5 +181,8 @@ bash scripts/check.sh --release  # 追加 assembleRelease（M6 起）
 - 未接入 R8 / release 签名（M6 前）。
 - media3 1.11.1 实测（2026-12-27，`docs/notes/m1-transformer-spike.md` §6）：`Transformer.cancel()` 不回调 `onCompleted` / `onError`，且残留 0 字节输出文件、`getProgress` 返回 `NOT_STARTED`（值为陈旧值）→ 取消须调用方自管（停轮询、删输出、不等回调）；`ExportResult.approximateDurationMs` 是约值（实测比容器短 ~1 帧）；失败回调里的 `ExportResult` 是哨兵值（`-1` / `Long.MIN_VALUE`）。
 - 本机 EMUI 真机取证前提：连续 `am start` 复用栈顶实例不回调 `onNewIntent`（每场景前 `am force-stop`）；锁屏 / 息屏时 `am start` 送不到前台；无线 adb 下 `svc power stayon usb` 不生效。
+- M1/M2 实测（2026-12-27，`docs/evidence/m1.md`、`docs/evidence/m2.md`）：`videoFrameCount` 偶发少 1–3 帧（~1%，硬件编码器帧节拍抖动；容器/轨道时长不变）→ 断言用 ±1% 容差；`ExportResult.approximateDurationMs`（11966）比容器（12000ms）短约 1 帧，UI 时长取 `ExportProbe.containerDurationMs`；像素断言容差 28–35（YUV 4:2:0 + 量化）；转封装（770ms，无编码器）vs 重编码（4220ms，仅视频重编、音频透传）；`ScaleAndRotateTransformation.setScale` 会被 `Presentation` 抵消 → 缩放用 `Crop + Presentation`（`CropRegion.toNdc`）。
+- M2 已知缺口：EXIF 镜像（2/4/5/7）未处理；`BitmapFactory`（API < 28）解码分支未真机验证；`EffectChainBuilder` / `ImageSourceDecoder` 的 Android 位无 JVM 单测（靠真机抽帧）；`normalized/` 中间 PNG 未清理；效果参数未进 UI（M3 随时间线暴露）。
+- UI 走查（2026-12-27）：本机 `打开成片` 进入系统选择器（多个应用声明 `video/mp4`）；「取消导出」按钮在运行态约 1s 内可点（坐标按物理像素 1080×2310，(922,2201)）。
 
 **不得改动**：不因「让构建变绿」而放宽 `.editorconfig`、`config/detekt/detekt.yml` 的门禁阈值（确需调整须单独说明理由并更新 `docs/practice-plan.md` §8）。

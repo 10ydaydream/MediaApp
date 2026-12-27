@@ -12,9 +12,9 @@
 
 - 定位：Android 音视频练手项目——**图像处理 + 音频 → 视频**（M0 音频基线已完成；M1 起做图片 / 视频 / 音频合成并导出 MP4）。同时是求职作品集与面试知识底座。
 - 技术栈：Kotlin 2.2.0 / Jetpack Compose（Material 3，BOM 2024.10.00）/ Media3 1.11.1（ExoPlayer、Session；M1 起 Transformer + Effect）/ AGP 8.11.1 / compileSdk 36 / minSdk 23 / JVM target 17。
-- 结构：单模块 `:app`（`com.daydreaminger.mediaapp`）；包按媒体域分：`playback/`、`library/`、`ui/`；规划 `pipeline/`（M1）、`image/`（M2）、`timeline/`（M3）、`audio/`（M4）、`camera|render/`（M5）、`native/`（N1–N2，CMake）。
+- 结构：单模块 `:app`（`com.daydreaminger.mediaapp`）；包按媒体域分：`playback/`、`library/`、`ui/`、`pipeline/`（M1/M2 导出）、`image/`（M2 解码 + 效果链）；取证在 `src/debug/.../dev/`（仅 debug）；规划 `timeline/`（M3）、`audio/`（M4）、`camera|render/`（M5）、`native/`（N1–N2，CMake）。
 - 版本纪律：依赖版本只改 `gradle/libs.versions.toml`；不擅自升级 AGP / Kotlin / Media3。
-- 当前状态：M0 ✅ 已迁移（16 个 JVM 单测 + ktlint + detekt 全绿，debug APK 13.1 MB；真机项待勾选）；M1–M6 计划中；N1–N6 为底层加练轨道（见 `docs/practice-plan.md` §13）。
+- 当前状态（2026-12-27）：M0 ✅ 已迁移；**M1 ✅ 已完成**（导出卡片 + 4 张测试图 + 真机 6 场景 + UI 走查，`docs/evidence/m1.md`）；**M2 ✅ 管线已完成**（`image/` 解码 + 效果链 + 4 场景，`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`；效果参数 UI 留 M3）；49 个 JVM 单测 + ktlint 0 + detekt 0；M3–M6 计划中；N1–N6 为底层加练轨道（见 `docs/practice-plan.md` §13）。
 
 ## 2. 语言
 

@@ -1,0 +1,13 @@
+===== MediaApp scenario=m1_cancel at 2026-12-27 18:33:00 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+cancelAt progress=6 message=正在导出视频…
+filesAtCancel=[media-export-20261227-183300.mp4:0]
+cancelled state=CANCELLED progress=0 message=已取消导出，未留下残留文件
+newFilesAfterCancel=[]
+[PASS] 取消后状态为 CANCELLED — status=CANCELLED
+[PASS] 取消后进度归零 — progress=0
+[PASS] 取消后无残留文件（含 0 字节） — leftovers=[]
+retry status=SUCCEEDED progress=100 message=导出成功 file=media-export-20261227-183302.mp4
+[PASS] 取消后可重试成功 — status=SUCCEEDED message=导出成功
+[PASS] 重试产物存在且大小一致 — length=628310 size=628310
+result=PASS

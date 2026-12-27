@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    M1：只暴露 filesDir/exports/ 给 FileProvider（只读 content:// URI 交给系统播放器）。
+    不暴露其他目录，也不申请任何存储权限。authority 见 AndroidManifest.xml 的 `${applicationId}.fileprovider`。
+-->
+<paths>
+    <files-path name="exports" path="exports/" />
+</paths>

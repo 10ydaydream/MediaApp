@@ -14,7 +14,11 @@ MediaApp 是离线工程：**没有 HTTP API、没有数据库、没有埋点、
 | `filesDir/demo-audio/demo-a4.wav` | `ToneLibrary.ensureDemoTracks` | 16bit PCM 单声道 WAV，22050Hz，440Hz，6s，80ms 淡入淡出 | 应用私有；首次调用生成，存在则复用（幂等）；可被清除缓存/卸载删除 |
 | `filesDir/demo-audio/demo-c5.wav` | 同上 | 同上，523.25Hz，9s | 同上 |
 | `filesDir/demo-audio/demo-e5.wav` | 同上 | 同上，659.25Hz，12s | 同上 |
-| `filesDir/exports/*.mp4` | （规划 M1）`pipeline/` | MP4：H.264 视频 + AAC 音频 | 尚未实现；文件名规则在 M1 落地时确定并回填本表 |
+| `filesDir/test-images/test-image-<id>-<w>x<h>.png` | `TestImageLibrary.ensureTestImages` / `ensureLargeTestImage`（M1/M2） | PNG：4 张 640×360×3s（solid/gradient/checkerboard/text）+ 1 张 3840×2160 4K gradient | 应用私有；幂等，存在则复用 |
+| `filesDir/exports/media-export-yyyyMMdd-HHmmss.mp4` | `ExportController` → `ImageSequenceExporter`（M1） | MP4：H.264（`video/avc`）+ AAC（`audio/mp4a-latm`），640×360@30fps，时长 = 各 clip 之和 | 应用私有；每次导出新文件（不覆盖）；命名规则 `ExportNaming.fileName(ts, tz)`；失败/取消后不留文件（含 0 字节） |
+| `filesDir/exports/<场景前缀>-<ts>.mp4` | debug-only `dev/` 取证场景 | 同上 | **仅 debug 包**；场景产物（`m1-*` / `m2-*`），不进 release 路径 |
+| `filesDir/normalized/clip-<i>-<name>.png` | `ImageSequenceExporter.prepareClips`（M1/M2） | PNG：每 clip 解码后按画布等比装入的中间图（不放大） | 导出前覆盖写；当前不清理（M6 定磁盘策略） |
+| `filesDir/reports/<scenario>.txt` | debug-only `dev/ScenarioRunner` | UTF-8 文本：`[PASS]/[FAIL]` + `result=PASS` | **仅 debug 包**；每场景覆盖写；用 `adb exec-out run-as … cat` 拉取 |
 | `filesDir/*.json`（草稿） | （规划 M3）`timeline/` | 时间线草稿 JSON | 尚未实现；schema 在 M3 落地时写入本表 |
 
 Rules:
@@ -29,8 +33,11 @@ Rules:
 | --- | --- | --- | --- |
 | Media3 ExoPlayer（`androidx.media3:media3-exoplayer` 1.11.1） | `playback/PlaybackService` | 仅 `PlaybackService` 内创建/释放 | 版本在 `gradle/libs.versions.toml` 固定 |
 | Media3 Session（`media3-session` 1.11.1） | `PlaybackService`、`PlaybackConnection` | Service 建 `MediaSession`；Connection 用 `MediaController` 连接 | `SessionToken(context, ComponentName(context, PlaybackService::class.java))`（以实际实现为准） |
-| Media3 Transformer / Effect（规划 M1/M2，`media3-transformer` / `media3-effect`） | `pipeline/`、`image/` | 只允许在导出/图像域内出现 | 尚未加入依赖；API 以 1.11.x 实际签名为准，先 spike 后写文档 |
-| `ImageDecoder`（API 28+）/ `BitmapFactory` | （规划 M2）`image/` | 解码策略内部 | minSdk 23 需回退分支；采样上限与 EXIF 处理必须有对照 |
+| Media3 Transformer（`media3-transformer` 1.11.1，**已加入** 2026-12-27） | `pipeline/ImageSequenceExporter`（`@UnstableApi` 集中点） | 只允许在 `pipeline/` 内构造 / 启动 / 取消 `Transformer` | 主线程构造与 `start`；`cancel()` 不回调，取消由调用方删输出并置状态；`onError` 的 `errorCode` 用 `ExportErrorMessages` 映射（`2005 / ERROR_CODE_IO_FILE_NOT_FOUND` 等） |
+| Media3 Effect（`media3-effect` 1.11.1，**显式声明** 2026-12-27） | `image/EffectChainBuilder`（`@UnstableApi`） | 只允许在 `image/` 内 | 链顺序固定：灰度 → 着色 → `Crop` → 旋转 → `Presentation` → 文字（`OverlayEffect`）；缩放语义 = `Crop + Presentation`（`setScale` 会被 `Presentation` 抵消）；详见 `docs/notes/m2-image-effects.md` |
+| `ImageDecoder`（API 28+）/ `BitmapFactory` + `ExifInterface` | `image/ImageSourceDecoder`（M2 已落地） | 解码策略内部（`ImageSourceDecoder`） | API 28+ `ALLOCATOR_SOFTWARE` + `setTargetSize`；< 28 走 `BitmapFactory` + `inSampleSize` + EXIF 旋转（低版本分支未真机验证；EXIF 镜像未处理） |
+| `MediaExtractor` / `MediaMetadataRetriever` | `pipeline/ExportProbe`（验证工具）、`dev/` 场景 | 只读探测（轨道 / 容器时长 / 抽帧 / 帧间隔） | 不进 UI 导出主路径 |
+| `FileProvider`（`androidx.core.content.FileProvider`） | `pipeline/ExportIntents` + manifest `provider` | 仅暴露 `filesDir/exports/`（`res/xml/file_paths.xml`） | 只授予一次性读权限（`FLAG_GRANT_READ_URI_PERMISSION`）；不申请存储权限 |
 | `MediaExtractor` / `MediaCodec` / `MediaMuxer` | （规划 N4）对照实验 | `native/` 或 lab 页，不进产品主路径 | 状态机与 Buffer 归属必须按 `project-rules.md` 说明 |
 | CameraX（规划 M5，可选） | `camera/` | 仅 M5 录制链路 | 新增依赖需确认；注意不可变 API（`withAudioEnabled()` 等）返回新实例 |
 | Android `Log` | 全项目 | 任意类 | 不引入日志门面 |
@@ -52,7 +59,9 @@ Rules:
 | 权限 | `FOREGROUND_SERVICE` | manifest | 前台服务基础前提 |
 | 权限 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | manifest | API 34+ 按类型申请，`mediaPlayback` 必需 |
 | 权限 | `POST_NOTIFICATIONS` | manifest | API 33+ 运行时请求；未授权时无媒体通知属预期 |
-| 入口 Activity | `.MainActivity`（`exported=true`，MAIN/LAUNCHER） | manifest | 唯一 Activity |
+| 入口 Activity | `.MainActivity`（`exported=true`，MAIN/LAUNCHER） | manifest | 唯一产品 Activity |
+| Provider | `androidx.core.content.FileProvider`，`authorities="${applicationId}.fileprovider"`（实际 `com.daydreaminger.mediaapp.fileprovider`），`exported=false`，`grantUriPermissions=true` | `app/src/main/AndroidManifest.xml` + `res/xml/file_paths.xml` | 只映射 `files-path name="exports" path="exports/"`；供 `ExportIntents.openVideo` 生成 `content://` URI |
+| 取证 Activity（**仅 debug**） | `.dev.ScenarioActivity`（`exported=true`，`showWhenLocked`，`turnScreenOn`）+ debug manifest 给 `MainActivity` 加同两属性 | `app/src/debug/AndroidManifest.xml` | **release 产物不含**；`am start --es scenario <name>` 触发 |
 | 服务 | `.playback.PlaybackService`（`exported=true`，`foregroundServiceType="mediaPlayback"`，intent-filter action `androidx.media3.session.MediaSessionService`） | manifest | 改这些属性属高风险，需真机回归 |
 | 隐式系统权限（随 Media3 合并） | `WAKE_LOCK`、`ACCESS_NETWORK_STATE` | 合并后的 manifest | Media3 传递引入，本项目代码不直接使用 |
 
@@ -72,7 +81,16 @@ Rules:
 | `MusicFormat` | `duration(millis: Long): String`；`progress(positionMs: Long, durationMs: Long): Float`；`positionFromProgress(progress: Float, durationMs: Long): Long` | 纯函数；输入按 0 钳制 |
 | `ToneLibrary` | `ensureDemoTracks(context: Context): List<DemoTrack>` | 幂等生成示例 WAV |
 | `DemoTrack` | `data class DemoTrack(mediaId: String, title: String, artist: String, file: File)` | 示例音轨模型 |
-| `MusicScreen` | `@Composable fun MusicScreen(...)`（参数以源码为准） | UI 入口；只接状态与回调 |
+| `TestImageLibrary` | `SPECS` / `LARGE_SPEC`；`ensureTestImages(context): List<TestImage>`；`ensureLargeTestImage(context): TestImage`；`totalDurationMs(specs = SPECS): Long` | 幂等生成测试图（M2） |
+| `MusicScreen` | `@Composable fun MusicScreen(state, onPlayPause, onSeek, onNext, onPrevious, onSelectTrack, onCycleRepeat, exportState, onExport, onCancelExport, onOpenExport)` | UI 入口；只接状态与回调 |
+| `ExportController` | `class ExportController(context: Context)`；`val state: StateFlow<ExportUiState>`；`fun export()` / `fun cancel()` / `fun release()` | 导出状态机；`MainActivity` 持有；UI 只读 `state` |
+| `ExportUiState` / `ExportStatus` / `ExportOutput` | `ExportUiState(status, progress, message, output)`；`ExportStatus { IDLE, RUNNING, SUCCEEDED, FAILED, CANCELLED }`；`ExportOutput(file, fileName, sizeBytes, durationMs, width, height, videoMimeType, audioMimeType)` | UI 契约 |
+| `ExportModels` | `ExportClip(file, durationMs, label, effects = ImageEffects.NONE)`；`ExportRequest(clips, audioFile, outputFile, frameRate = 30, audioLooping = false, canvasWidth = 640, canvasHeight = 360)`；`ExportSummary` / `ExportOutcome`（`Completed` / `Failed` / `NoCallback`） | 导出请求与结果 |
+| `ImageSequenceExporter` | `class ImageSequenceExporter(context: Context)`；`suspend fun export(request: ExportRequest, onProgress: (Int) -> Unit = {}): ExportOutcome` | 唯一 `@UnstableApi` 导出封装点 |
+| `ExportIntents` | `openVideo(context: Context, file: File): Boolean` | `FileProvider` + `ACTION_VIEW` 打开成片 |
+| `ExportFormat` | `percent(Int)` / `duration(Long)` / `size(Long)` / `resolution(Int, Int)` / `summary(ExportOutput)` | 纯函数（UI 展示） |
+| `ImageEffects` / `CropRegion` / `Tint` | `ImageEffects(crop, rotationDegrees, grayscale, tint, overlayText, overlayTextColorArgb)`；`CropRegion(left, top, right, bottom)` + `centered(zoom)` + `toNdc()`；`Tint(redScale, greenScale, blueScale)` | 效果参数（纯数据，M2） |
+| `EffectChainBuilder` | `build(effects: ImageEffects, canvasWidth: Int, canvasHeight: Int): List<Effect>` | `@UnstableApi`；效果链构建 |
 
 Rules:
 - 不新增 public 顶层符号而不登记；不在未说明的情况下改参数顺序 / 类型 / 可空性。

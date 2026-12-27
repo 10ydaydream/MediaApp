@@ -21,9 +21,9 @@
 - Important entry points:
   - App entry: `com.daydreaminger.mediaapp.MainActivity`（MAIN / LAUNCHER，Compose + `Theme.MediaApp`）
   - Navigation graph / routes: 无导航库、无路由表；单 Activity + Compose 状态切换
-  - DI entry: 无 DI；`MainActivity` 内 `remember { PlaybackConnection(context) }`
+  - DI entry: 无 DI；`MainActivity` 内 `remember { PlaybackConnection(context) }` 与 `remember { ExportController(context) }`（`DisposableEffect` 释放）
   - Background entry: `com.daydreaminger.mediaapp.playback.PlaybackService`（`MediaSessionService`，`foregroundServiceType="mediaPlayback"`，action `androidx.media3.session.MediaSessionService`）
-  - 数据落盘: `filesDir/demo-audio/*.wav`（M0）；规划 `filesDir/exports/*.mp4`（M1）
+  - 数据落盘: `filesDir/demo-audio/*.wav`（`ToneLibrary`）；`filesDir/test-images/*.png`（`TestImageLibrary`）；`filesDir/exports/media-export-<ts>.mp4` + `filesDir/normalized/*.png`（导出与归一化中间图）；`filesDir/reports/<scenario>.txt`（仅 debug 取证）；对外分享只经 `FileProvider`（`${applicationId}.fileprovider`，仅暴露 `exports/`）
 - Project-specific hard constraints（详见 `project-rules.md`）:
   - 单模块 `:app`；不擅自新增 Gradle 模块 / NDK / 依赖 / 权限 / 公共 API 变更（均为 stop condition）
   - 示例素材运行时生成，不往仓库塞二进制；不申请存储权限
@@ -109,7 +109,7 @@ Verification:
 - 新增依赖（如 `media3-transformer` / `media3-effect` 之外的库）、升级 AGP / Kotlin / Media3。
 - 引入 NDK / CMake / `.so`、新增 Gradle 模块。
 - 新增权限或改成公共存储。
-- 修改 `PlaybackConnection` / `PlaybackService` / `ToneLibrary` / `QueueNavigator` / `MusicFormat` 的公开签名。
+- 修改 `PlaybackConnection` / `PlaybackService` / `ToneLibrary` / `TestImageLibrary` / `QueueNavigator` / `MusicFormat` / `ExportController`（含 `ExportUiState`）/ `ImageSequenceExporter.export` / `ImageEffects` 的公开签名或字段语义。
 ```
 
 ## Bugfix Prompt

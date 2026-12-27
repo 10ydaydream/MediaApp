@@ -1,0 +1,69 @@
+===== MediaApp scenario=m1_export_3x at 2026-12-27 18:40:05 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+baselinePssKb=58964
+--- run=1 ---
+progress=[27,35,56,62,83,89,99,100]
+memory: pssKb start=58976 peak=78281 end=70320; javaUsedMb=3 javaMaxMb=384 nativeAllocMb=12
+outcome=Completed elapsed=3675ms size=628310B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-3x-1-1798368005660.mp4 exists=true length=628310
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+--- run=2 ---
+progress=[28,35,56,72,85,99,100]
+memory: pssKb start=70538 peak=77662 end=72822; javaUsedMb=4 javaMaxMb=384 nativeAllocMb=13
+outcome=Completed elapsed=2482ms size=628310B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-3x-2-1798368009784.mp4 exists=true length=628310
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+--- run=3 ---
+progress=[28,37,58,64,81,87,99,100]
+memory: pssKb start=71894 peak=77987 end=74814; javaUsedMb=6 javaMaxMb=384 nativeAllocMb=14
+outcome=Completed elapsed=2788ms size=628310B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-3x-3-1798368012572.mp4 exists=true length=628310
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+finalPssKb=72774
+[PASS] 3 次连续导出后 PSS 未失控（<400MB） — finalPssKb=72774
+exportsDir=[m1-3x-1-1798368005660.mp4:628310, m1-3x-2-1798368009784.mp4:628310, m1-3x-3-1798368012572.mp4:628310, m1-export-1798367458090.mp4:628310, m1-open-1798367943875.mp4:628310, m2-4k-1798367825580.mp4:622144, m2-combo-1798367762268.mp4:655170, m2-effects-1798367701046.mp4:622604, m2-transmux-copy-1798367888719.mp4:628310, m2-transmux-reencode-1798367889490.mp4:647979, m2-transmux-source-1798367884653.mp4:628310, media-export-20261227-183157.mp4:628310, media-export-20261227-183302.mp4:628310]
+result=PASS

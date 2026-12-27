@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    仅 debug 构建：M1/M2 真机取证用的场景 Activity（无界面，按 intent extra `scenario` 跑一次导出/检查）。
+    不进入 release；不需要任何额外权限。
+    触发示例：adb shell am start -n com.daydreaminger.mediaapp/.dev.ScenarioActivity（再带 scenario 字符串 extra）。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".dev.ScenarioActivity"
+            android:exported="true"
+            android:label="MediaApp Dev Scenarios"
+            android:showWhenLocked="true"
+            android:theme="@style/Theme.MediaApp"
+            android:turnScreenOn="true" />
+
+        <!-- 仅 debug：让主界面可在锁屏上显示，便于 adb 自动化点按走一遍真实 UI 导出（release 不含此属性）。 -->
+        <activity
+            android:name=".MainActivity"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true" />
+    </application>
+</manifest>

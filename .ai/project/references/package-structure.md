@@ -7,28 +7,48 @@
 
 ```text
 app/src/main/java/com/daydreaminger/mediaapp/
-├── MainActivity.kt              # 入口：主题、权限引导、创建/释放 PlaybackConnection
+├── MainActivity.kt              # 入口：主题、权限引导、创建/释放 PlaybackConnection 与 ExportController
 ├── playback/                    # 【M0 已存在】播放域
 │   ├── PlaybackService.kt       #   MediaSessionService + ExoPlayer + 通知/前台
-│   ├── PlaybackConnection.kt    #   MediaController 包装 + StateFlow<PlaybackUiState>
-│   ├── PlaybackUiState.kt       #   （当前在 PlaybackConnection.kt 内，可原地保留）
+│   ├── PlaybackConnection.kt    #   MediaController 包装 + StateFlow<PlaybackUiState>（含 PlaybackUiState）
 │   ├── QueueNavigator.kt        #   纯函数：队列 next/previous/repeat
 │   └── MusicFormat.kt           #   纯函数：时长/进度格式化
-├── library/                     # 【M0 已存在】素材域
-│   └── ToneLibrary.kt           #   运行时生成示例 WAV + DemoTrack
-├── ui/                          # 【M0 已存在】界面域
-│   └── MusicScreen.kt           #   Compose 播放界面
-├── pipeline/                    # 【规划 M1】导出编排（Transformer/Composition）
-├── image/                       # 【规划 M2】解码策略、效果链、测试图生成
+├── library/                     # 【M0/M2 已存在】素材域
+│   ├── ToneLibrary.kt           #   运行时生成示例 WAV + DemoTrack
+│   └── TestImageLibrary.kt      #   运行时生成 4 张 640×360 测试图 + 4K 测试图（M1/M2）
+├── ui/                          # 【M0/M1 已存在】界面域
+│   ├── MusicScreen.kt           #   Compose 播放界面（+ 导出卡片参数）
+│   └── ExportPanel.kt           #   导出卡片五态（M1）
+├── pipeline/                    # 【M1 已存在】导出编排
+│   ├── ExportModels.kt          #   ExportClip/Request/Summary/Outcome/VideoInfo/AudioInfo
+│   ├── ExportNaming.kt          #   纯函数：media-export-yyyyMMdd-HHmmss.mp4
+│   ├── ExportErrorMessages.kt   #   纯函数：错误码 → 用户文案
+│   ├── ExportFormat.kt          #   纯函数：percent/duration/size/resolution/summary
+│   ├── ExportProbe.kt           #   验证工具：tracks/containerDurationMs/videoSampleStats/frameAt
+│   ├── ImageSequenceExporter.kt #   导出器（@UnstableApi 集中点）
+│   ├── ExportUiState.kt         #   ExportStatus / ExportOutput / ExportUiState
+│   ├── ExportController.kt      #   状态机 StateFlow<ExportUiState>
+│   └── ExportIntents.kt         #   FileProvider + ACTION_VIEW
+├── image/                       # 【M2 已存在】解码与效果
+│   ├── ImageGeometry.kt         #   纯函数：fitWithin / sampleSizeFor / exifRotationDegrees
+│   ├── ImageSourceDecoder.kt    #   ImageDecoder（API 28+）/ BitmapFactory 回退 + writePng
+│   ├── ImageEffects.kt          #   ImageEffects / CropRegion / Tint（纯数据）
+│   └── EffectChainBuilder.kt    #   ImageEffects → List<Effect>（@UnstableApi）
 ├── timeline/                    # 【规划 M3】Clip/Timeline + 纯函数 reducer + 草稿
 ├── audio/                       # 【规划 M4】AudioProcessor（淡入淡出/混音）
 ├── camera/ 或 render/           # 【规划 M5·可选】CameraX 录制 / 自定义 GL 效果
 └── (app/src/main/cpp/)          # 【规划 N1–N2】native/common（C++ 核心）+ native/jni（JNI 桥）+ CMakeLists.txt
 
+app/src/debug/java/com/daydreaminger/mediaapp/dev/   # 【仅 debug】真机取证框架（release 不含）
+├── ScenarioActivity.kt / ScenarioRunner.kt / ScenarioSupport.kt
+├── ExportScenarios.kt / EffectScenarios.kt / TransmuxScenario.kt
+（+ app/src/debug/AndroidManifest.xml：ScenarioActivity + showWhenLocked/turnScreenOn）
+
 app/src/test/java/com/daydreaminger/mediaapp/
-└── playback/
-    ├── QueueNavigatorTest.kt    # 10 例
-    └── MusicFormatTest.kt       # 6 例
+├── playback/   QueueNavigatorTest（10）· MusicFormatTest（6）
+├── image/      ImageGeometryTest（11）
+├── library/    TestImageLibraryTest（4）
+└── pipeline/   ExportModelsTest（8）· ExportNamingTest（4）· ExportErrorMessagesTest（2）· ExportFormatTest（4）
 ```
 
 约束：
@@ -46,8 +66,8 @@ app/src/test/java/com/daydreaminger/mediaapp/
 | `playback` | `XxxService`（平台服务）+ `XxxConnection`（状态持有者）+ 纯函数 `object`（`QueueNavigator`、`MusicFormat`） | 状态类可与 Connection 同文件（现状），拆出单独文件需有第二使用方 |
 | `library` | `XxxLibrary`（object，生成/读取素材）+ 数据模型（`DemoTrack`） | 只面向前置的素材需求，不依赖播放 |
 | `ui` | `XxxScreen.kt`（Compose）+ 私有子 Composable（`@Composable private fun ...`） | 只读 state 类型 + 回调；可复用 Compose 组件出现第二调用方再抽 `ui/component/` |
-| `pipeline`（规划） | `XxxExporter`（副作用编排）+ `XxxConfig`（纯数据 + 校验）+ `XxxUiState` | 与 UI 解耦：导出器不引 Compose |
-| `image`（规划） | 解码策略函数 / 类 + 效果链构建器（纯函数优先，Media3 Effect 类型只在构建器内出现） | 测试图生成放同域，便于 M1/M2 共用 |
+| `pipeline`（M1 已存在） | `XxxExporter`（副作用编排）+ `XxxModels`（纯数据）+ `XxxUiState` / `XxxController`（状态机）+ 纯函数对象（`ExportNaming` / `ExportErrorMessages` / `ExportFormat`） | 与 UI 解耦：导出器不引 Compose；`@UnstableApi` 只在 `ImageSequenceExporter` |
+| `image`（M2 已存在） | 解码策略（`ImageSourceDecoder`）+ 纯函数（`ImageGeometry`）+ 纯数据（`ImageEffects` / `CropRegion` / `Tint`）+ 效果链构建器（`EffectChainBuilder`） | 测试图生成放 `library/TestImageLibrary`（与 `ToneLibrary` 同域）；Media3 Effect 类型只在构建器内出现 |
 | `timeline`（规划） | `Clip` / `Timeline`（data class）+ `TimelineReducer`（纯函数）+ `DraftStore`（JSON 读写） | 模型与持久化分离，reducer 可单测 |
 | `audio`（规划） | `FadeAudioProcessor` 等 `AudioProcessor` 实现 + 纯函数参数/曲线计算 | 曲线计算纯函数可单测，`AudioProcessor` 本身真机验收 |
 | `native/`（规划） | `cpp/common/`（`ImageBuffer`、格式转换、算法，不引 `jni.h`）+ `cpp/jni/`（注册与桥接） | 算法层与 JNI 层物理分开 |
@@ -62,8 +82,8 @@ app/src/test/java/com/daydreaminger/mediaapp/
 
 ## 纯函数与副作用的边界
 
-- **纯函数**（无 Android 框架类型、无 I/O、无全局可变状态）：`QueueNavigator`、`MusicFormat`，将来的 reducer、`ExportConfig` 校验、音频包络计算、`ImageBuffer` 布局计算。必须 JVM 单测。
-- **副作用**（I/O、平台服务、Media3 对象、线程/协程）：`PlaybackService`、`PlaybackConnection`、`ToneLibrary`（写盘）、将来的 `Exporter`、`DraftStore`、`*AudioProcessor`。用真机 / Android 测试或手工步骤验证。
+- **纯函数**（无 Android 框架类型、无 I/O、无全局可变状态）：`QueueNavigator`、`MusicFormat`、`ExportNaming`、`ExportErrorMessages`、`ExportFormat`、`ImageGeometry`、`ImageEffects`/`CropRegion`/`Tint`（纯数据 + `toNdc`），将来的 reducer、音频包络计算、`ImageBuffer` 布局计算。必须 JVM 单测。
+- **副作用**（I/O、平台服务、Media3 对象、线程/协程）：`PlaybackService`、`PlaybackConnection`、`ExportController`、`ImageSequenceExporter`、`ImageSourceDecoder`、`EffectChainBuilder`、`ToneLibrary` / `TestImageLibrary`（写盘）、`ExportIntents`（FileProvider/Intent）、将来的 `DraftStore`、`*AudioProcessor`。用真机 / Android 测试或手工步骤验证。
 - 一个文件只承担一类职责：不要在同一文件里既写纯函数又写 `MediaController` 调用（除非类本身就是状态持有者）。
 - 状态持有者（Connection）不包含算法；算法放纯函数对象，状态持有者只做映射。
 

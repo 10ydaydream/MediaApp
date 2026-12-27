@@ -1,0 +1,38 @@
+===== MediaApp scenario=m1_export at 2026-12-27 18:30:57 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-export-1798367458090.mp4 totalDurationMs=12000 frameRate=30 canvas=640x360
+progress=[6,29,37,56,64,84,97,99,100]
+memory: pssKb start=62069 peak=80855 end=73511; javaUsedMb=6 javaMaxMb=384 nativeAllocMb=17
+outcome=Completed elapsed=3630ms size=628310B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m1-export-1798367458090.mp4 exists=true length=628310
+[PASS] 输出文件存在且大小一致 — exists=true length=628310 size=628310
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+frame@1500ms (solid) 640x360
+  solid center=0xFF298EDE corner=0xFF298EDE expected=0xFF1E88E5
+[PASS] 纯色图约等于 0xFF1E88E5 — center=0xFF298EDE corner=0xFF298EDE
+frame@4500ms (gradient) 640x360
+  gradient left=0xFFCE2C42 mid=0xFF84598C right=0xFF3186D6
+[PASS] 渐变左端偏红 — left=0xFFCE2C42
+[PASS] 渐变右端偏蓝 — right=0xFF3186D6
+frame@7500ms (checkerboard) 640x360
+  checkerboard rowY=20 darkSamples=80 brightSamples=80
+[PASS] 棋盘格同时含黑白格 — dark=80 bright=80
+frame@10500ms (text) 640x360
+  text background=0xFFF7F7F7 darkSamples=1904
+[PASS] 带文字图背景 0xFFF5F5F5 且中央有深色文字 — bg=0xFFF7F7F7 dark=1904
+result=PASS

@@ -14,23 +14,39 @@ Composable（ui/）
 素材层（library/ToneLibrary 运行时生成 WAV → filesDir/demo-audio/）
 ```
 
+导出链路（M1 正式 + M2，已落地）：
+
+```text
+Composable（ui/MusicScreen 底部 ExportPanel）
+   ↓ 渲染 StateFlow<ExportUiState>          ↑ 回调 onExport / onCancelExport / onOpenExport
+状态持有者（pipeline/ExportController，MainActivity 持有并 release）
+   ↓ ExportRequest（clips + audioFile + outputFile）
+导出编排（pipeline/ImageSequenceExporter，@UnstableApi 集中点）
+   ├─ image/ImageSourceDecoder 解码归一化 → filesDir/normalized/*.png（4K 图先降尺寸）
+   ├─ image/EffectChainBuilder + image/ImageEffects → List<Effect>（灰度→着色→裁剪→旋转→画布→文字）
+   ├─ library/ToneLibrary WAV + library/TestImageLibrary 测试图
+   └─ Media3 Composition → Transformer（H.264/AAC）
+   ↓
+filesDir/exports/media-export-yyyyMMdd-HHmmss.mp4 ──FileProvider──► 系统播放器（ExportIntents）
+```
+
 纯逻辑旁路（不依赖 Android 框架，JVM 单测）：
 
 ```text
 playback/QueueNavigator（队列 next / previous / repeat）
 playback/MusicFormat（时长 / 进度格式化与换算）
+pipeline/ExportNaming · ExportErrorMessages · ExportFormat（命名 / 错误码文案 / 展示格式）
+image/ImageGeometry（fitWithin / sampleSizeFor / exifRotationDegrees）
+image/ImageEffects · CropRegion · Tint（效果参数纯数据 + toNdc）
 ```
 
-规划中的主线（M1–M6，产品路径继续走 Media3）：
+规划中的主线（M3–M6，产品路径继续走 Media3）：
 
 ```text
-ui/（导出页 / 编辑页）
-   ↓ StateFlow<XxxUiState>
-pipeline/（导出编排：Composition 构建 → Transformer → 进度/结果）
-   ↓ 复用
-image/（M2 解码策略 / 效果链）   timeline/（M3 Clip/Timeline + 纯函数 reducer）   audio/（M4 AudioProcessor）
+ui/ 时间线编辑页（效果参数 / 每段时长 / 预览）
    ↓
-filesDir/exports/*.mp4
+timeline/（Clip/Timeline + 纯函数 reducer + 草稿 JSON）→ pipeline/（复用现有导出器）
+image/（M2 已有）   timeline/（M3）   audio/（M4 AudioProcessor）
 ```
 
 底层加练轨道（N1–N6，与主线并存放 `native/` 与实验页，用于原理对照）：
@@ -55,7 +71,9 @@ image/ 或 pipeline/ 的 lab 页（手写 MediaCodec / MediaMuxer 对照）
 - 在 Composable 中写业务规则（队列推进、循环语义在 `QueueNavigator`；时间换算在 `MusicFormat`）。
 - 把长时任务绑在 composition 生命周期上（导出走 `pipeline/` 的协程/后台，不让 UI 持有 `Transformer`）。
 
-现状入口：`MainActivity`（`setContent` + 权限引导 + `remember { PlaybackConnection(context) }`）→ `MusicScreen`。 <!-- 出处: MainActivity.kt; ui/MusicScreen.kt -->
+现状入口：`MainActivity`（`setContent` + 权限引导 + `remember { PlaybackConnection(context) }` + `remember { ExportController(context) }`，`DisposableEffect` 释放）→ `MusicScreen`（含 `ExportPanel`）。 <!-- 出处: MainActivity.kt; ui/MusicScreen.kt; ui/ExportPanel.kt -->
+
+`ui/` 只接收 `ExportUiState` / `ExportStatus` / `ExportOutput` 与 `ExportFormat` 的纯函数，不接触 `ExportController` / `ImageSequenceExporter` / Media3 类型。
 
 ## State Holder
 
@@ -71,7 +89,7 @@ image/ 或 pipeline/ 的 lab 页（手写 MediaCodec / MediaMuxer 对照）
 - 状态变更只经 `_state.update { ... }`；不在外部暴露 `MutableStateFlow`。
 - 队列规则不写进 `PlaybackConnection`，一律走 `QueueNavigator`（纯函数，可单测）。
 - 状态类字段语义变化（如把 `repeat: QueueNavigator.RepeatMode` 改为 `Int`）属公共契约变更 → stop condition。
-- M1 起的导出状态持有者沿用同一形态：`pipeline/ExportCoordinator`（或 `ExportConnection`）暴露 `StateFlow<ExportUiState>`，进度/结果/错误进 state，不把 `Transformer` 暴露给 UI。命名在 M1 落地时确认并回填本文件。
+- 导出状态持有者为 `pipeline/ExportController`（**M1 已落地**，命名确认）：暴露 `StateFlow<ExportUiState>`，`export()` / `cancel()` / `release()`；进度 / 结果 / 错误进 state，`Transformer` 不暴露给 UI；成功时用 `ExportProbe.containerDurationMs` 兜底时长；取消由协程 + `NonCancellable` 删输出，不等 `Transformer` 回调（`cancel()` 不回调，见 `docs/notes/m1-transformer-spike.md` §6.3）。 <!-- 出处: pipeline/ExportController.kt -->
 
 ViewModel 引入策略：当前不引入 `ViewModel` / `Hilt` / `Lifecycle` 体系（`PlaybackConnection` 已满足 UDF 需要）。当出现「配置变更需保留状态 / 多屏共享状态」的真实需求时，先与用户确认再引入（stop condition）。
 
@@ -79,14 +97,16 @@ ViewModel 引入策略：当前不引入 `ViewModel` / `Hilt` / `Lifecycle` 体�
 
 - 纯函数对象（`object`，无状态）：`QueueNavigator`（`next` / `previous` / `nextRepeatMode`，处理空队列、越界、重复模式）、`MusicFormat`（`duration` / `progress` / `positionFromProgress`，含边界钳制）。 <!-- 出处: playback/QueueNavigator.kt; playback/MusicFormat.kt -->
 - 约束：不依赖 Android 框架类型（无 `Context` / `Uri` / `Log`）；输入非法时返回值有确定语义（`null` 或钳制值），而不是抛异常或静默错误。
-- 规划：M3 的时间线模型 `Clip` / `Timeline` + 纯函数 reducer 放 `timeline/`，必须纯 Kotlin `data class` + 纯函数，单测覆盖增删改排序；M1 的导出参数模型 `ExportConfig` 同理纯数据 + 校验函数。
+- 已落地（M1/M2）：`ExportNaming`（文件名）、`ExportErrorMessages`（错误码文案）、`ExportFormat`（展示格式）、`ImageGeometry`（解码尺寸 / EXIF 旋转）、`ImageEffects` / `CropRegion` / `Tint`（效果参数纯数据，`CropRegion.toNdc()` 转换到 Media3 NDC）。 <!-- 出处: pipeline/Export{Naming,ErrorMessages,Format}.kt; image/Image{Geometry,Effects}.kt -->
+- 规划：M3 的时间线模型 `Clip` / `Timeline` + 纯函数 reducer 放 `timeline/`，必须纯 Kotlin `data class` + 纯函数，单测覆盖增删改排序。
 - 禁止：把领域计算写进 `PlaybackService` / `PlaybackConnection` / Composable。
 
 ## Data / Media Layer
 
-- **素材**：`library/ToneLibrary` 运行时在 `filesDir/demo-audio/` 生成 3 条 16bit 单声道 PCM WAV（`demo-a4` 440Hz/6s、`demo-c5` 523.25Hz/9s、`demo-e5` 659.25Hz/12s，采样率 22050，80ms 淡入淡出），返回 `List<DemoTrack>`。不申请存储权限、仓库无二进制素材。
+- **素材**：`library/ToneLibrary` 运行时在 `filesDir/demo-audio/` 生成 3 条 16bit 单声道 PCM WAV（`demo-a4` 440Hz/6s、`demo-c5` 523.25Hz/9s、`demo-e5` 659.25Hz/12s，采样率 22050，80ms 淡入淡出），返回 `List<DemoTrack>`；`library/TestImageLibrary` 在 `filesDir/test-images/` 生成 4 张 640×360×3s 测试图（solid/gradient/checkerboard/text）与 1 张 3840×2160 4K gradient。不申请存储权限、仓库无二进制素材。
 - **播放**：Media3 ExoPlayer 在 `PlaybackService` 内持有；`setAudioAttributes(..., handleAudioFocus = true)`、`setHandleAudioBecomingNoisy(true)`；`onTaskRemoved` 时若正在播放则保留服务（继续后台播放），否则停止。
-- **导出（M1）**：`MediaItem.Builder().setImageDurationMs(ms)` + `EditedMediaItem.Builder(...).setFrameRate(fps)` + `EditedMediaItemSequence` + `Composition` + `Transformer`，目标 `VIDEO_H264` + `AUDIO_AAC`，输出 `filesDir/exports/`。
+- **导出（M1/M2 已落地）**：`ImageSequenceExporter`：IO 解码归一化（`ImageSourceDecoder` → `filesDir/normalized/`）+ `EffectChainBuilder.build` → `MediaItem.setImageDurationMs(ms)` + `EditedMediaItem.setFrameRate(fps)` + `EditedMediaItemSequence` + `Composition` → `Transformer`（主线程，`VIDEO_H264` + `AUDIO_AAC`，300ms 轮询进度到 99、`onCompleted` 置 100）→ `filesDir/exports/media-export-<ts>.mp4`；打开成片走 `ExportIntents`（`FileProvider` + `ACTION_VIEW`）。
+- **效果链（M2）**：固定顺序 灰度（`RgbFilter` BT.709）→ 着色（`RgbAdjustment`）→ 裁剪（`Crop`，NDC）→ 旋转（`ScaleAndRotateTransformation`，逆时针）→ `Presentation(LAYOUT_SCALE_TO_FIT)` 固定画布 → 文字（`OverlayEffect` + `BitmapOverlay`）；`isPassthrough` 时链为空（Transformer 自动转封装）。详见 `docs/notes/m2-image-effects.md`。
 - **数据源规则**：无网络、无数据库；所有输入在本地生成或由用户显式选择（M5 录制 / 未来选图时再引入 `MediaStore` / Photo Picker，属权限相关 stop condition）。
 
 ## Concurrency & Threading

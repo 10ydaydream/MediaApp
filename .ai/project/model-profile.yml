@@ -40,7 +40,7 @@ watchlist: [claude-opus, claude-sonnet, gpt-5, gemini-3, deepseek-v4, kimi-k3, g
 
 agent_workbuddy_default:
   tool: WorkBuddy
-  model: TBD
+  model: DeepSeek-V4.1-Flash          # 2026-12-27 当前执行会话模型；换模型时更新（与 .ai/model-catalog.yml 命名一致）
   harness: bash + file tools
   rating_source: none
   instruction_adherence: unknown

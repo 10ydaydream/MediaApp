@@ -1,0 +1,33 @@
+===== MediaApp scenario=m2_4k at 2026-12-27 18:37:03 =====
+device=HUAWEI PCT-AL10, Android 10, API 29
+audio=demo-e5.wav size=529244B exists=true
+images=[solid:640x360:1785B, gradient:640x360:2037B, checkerboard:640x360:2025B, text:640x360:9520B] totalDurationMs=12000
+large file=test-image-large-gradient-3840x2160.png size=38304B declared=3840x2160
+decoded source=3840x2160 target=640x360 sampleSize=1 rotation=0 path=IMAGE_DECODER
+[PASS] 4K 源尺寸为 3840x2160 — 3840x2160
+[PASS] 4K 解码目标压到 640x360 — 640x360
+[PASS] API 28+ 走 ImageDecoder — IMAGE_DECODER
+4k export output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m2-4k-1798367825580.mp4
+progress=[25,62,70,78,85,91,99,100]
+memory: pssKb start=56685 peak=81523 end=74506; javaUsedMb=5 javaMaxMb=384 nativeAllocMb=15
+outcome=Completed elapsed=3287ms size=622144B approxDurationMs=11966
+  video=video/avc 640x360 frames=360 encoder=OMX.hisi.video.encoder.avc
+  audio=audio/mp4a-latm sampleRate=22050 channels=1 encoder=c2.android.aac.encoder
+  output=/data/user/0/com.daydreaminger.mediaapp/files/exports/m2-4k-1798367825580.mp4 exists=true length=622144
+[PASS] 输出文件存在且大小一致 — exists=true length=622144 size=622144
+[PASS] 视频编码 H.264 — video/avc
+[PASS] 视频尺寸 640x360 — 640x360
+videoSamples count=360 keyFrames=12 maxGapUs=33334 gaps=
+[PASS] 视频采样帧数接近 360（±3 帧） — samples=360 resultFrames=360
+[PASS] 音频编码 AAC — audio/mp4a-latm
+probe.containerDurationMs=12000 tracks=2
+  track[0] mime=audio/mp4a-latm durationUs=11981496 0x0 sampleRate=22050 channels=1
+  track[1] mime=video/avc durationUs=12000000 640x360 sampleRate=0 channels=0
+[PASS] 轨道为 H.264 视频 + AAC 音频 — tracks=2
+[PASS] 容器时长 = 合计时长（±1 帧） — container=12000 expected=12000
+[PASS] 视频轨时长 = 合计时长（±1 帧） — trackUs=12000000 expectedUs=12000000
+[PASS] 音频轨与视频轨差 ≤ 1 帧 — audioUs=11981496 videoUs=12000000
+normalized=clip-0-test-image-large-gradient-3840x2160.png exists=true bounds=640x360 size=2087B
+[PASS] 归一化中间图是 640x360 — 640x360
+[PASS] 4K 导出峰值 PSS < 300MB — peakPssKb=81523
+result=PASS

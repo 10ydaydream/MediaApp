@@ -5,6 +5,7 @@
 > 仓库：<https://github.com/10ydaydream/MediaApp>（在 DevNote 中作为子模块位于 `10_Projects/MediaApp`，与 AndroidToolkit 同级）。
 > 2026-12-27 补充：合入《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》——新增 §11–§16（能力分级 P0/P1/P2、三条底层数据链路、双轨 20 周排期、AI 提效工作流、正确性与性能验收补充、优先级取舍），项目级 AI 规则见 [`AGENTS.md`](../AGENTS.md)。
 > 2026-12-27 补充②：接入 AIWorkflow 工作流包（`.ai/`，画像 `stacks: [android]`、`tools: [workbuddy]`；`AGENTS.md` 已融合工作流角色/门禁/任务分流）；新增 **§18 求职与面试对照**（能力 → 面试题 → 证据 → 简历/演示表达）。
+> 2026-12-27 补充③：**M1 正式阶段与 M2 已在真机（HUAWEI PCT-AL10 / Android 10 / API 29）完成**：导出卡片（进度/取消/结果/打开成片）、`docs/evidence/m1.md`；`image/` 解码策略 + 效果链（裁剪缩放/旋转/灰度/着色/文字叠加）、`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`。
 
 ---
 
@@ -71,6 +72,15 @@
 - 图片输入的时长与帧率由 `setImageDurationMs` / `setFrameRate` 决定，`EditedMediaItem` 的 duration 不要另行硬设（图片场景由 MediaItem 图像时长决定）。
 - Media3 部分 `with*` 是不可变方法（返回新实例，原对象不变）→ 编码时以 1.11.x 实际签名为准，设置后做一次导出冒烟验证。
 
+**M2 实测校准（2026-12-27，详见 [`docs/notes/m2-image-effects.md`](./notes/m2-image-effects.md) / [`docs/evidence/m2.md`](./evidence/m2.md)）**：
+
+- **缩放不用 `ScaleAndRotateTransformation.setScale`**：它只改中间帧尺寸，链尾 `Presentation(LAYOUT_SCALE_TO_FIT)` 会把帧缩回同一画布 → 缩放被抵消。改用 `Crop(left, right, bottom, top)`（NDC，`+1` 顶边）裁剪子区域 + `Presentation` 放大；业务侧用 `CropRegion`（0..1 源坐标、左上原点、y 向下）+ `toNdc()`。
+- `ScaleAndRotateTransformation.setRotationDegrees` 是**逆时针**角度；`RgbFilter.createGrayscaleFilter()` 用 BT.709 系数；`RgbAdjustment` 是通道独立乘法；`Presentation.createForWidthAndHeight(w, h, LAYOUT_SCALE_TO_FIT)` 输出固定画布；`OverlayEffect` + `BitmapOverlay.createStaticBitmapOverlay(bitmap, StaticOverlaySettings)` 的锚点是 NDC（`+1` 顶边，`-1` 底边），`backgroundFrameAnchor` 定位、`overlayFrameAnchor` 对齐锚点。
+- 效果链固定顺序：**灰度 → 着色 → 裁剪 → 旋转 → Presentation → 文字叠加**；`ImageEffects.isPassthrough` 时链为空（无效果走转封装）。
+- 解码：API 28+ `ImageDecoder.ALLOCATOR_SOFTWARE` + `setTargetSize`（`fitWithin`，不放大）；API 23–27 `BitmapFactory` + `inSampleSize` + EXIF 旋转（镜像 2/4/5/7 未处理）；解码结果按画布尺寸写 `filesDir/normalized/*.png` 再进 Transformer（4K 峰值 PSS 81.5 MB，与普通素材持平）。
+- **转封装 vs 重编码实测**（12s、640×360@30、H.264+AAC 源）：无效果 → 转封装 770ms / 体积与画面同源（`videoEncoderName=null`）；加 `setEffects` → 重编码 4220ms（×5.5）/ 视频走硬编、**音频不重编**（`audioEncoderName=null`）。→ M3 做 trim 等纯裁剪操作尽量留在零重编码路径。
+- 像素断言必须带容差（实测相对理论 RGB 偏差 5–15，来源 YUV 4:2:0 + 量化 + 关键帧抽帧）；`videoFrameCount` 偶发少 1–3 帧（~1%，硬件编码器帧节拍抖动，容器/轨道时长不变）→ 断言用 ±1% 容差。
+
 ### 3.2 知识库与仓库现状（2026-12-26 检索）
 
 | 已有资产 | 位置 | 与本计划的关系 |
@@ -100,7 +110,7 @@
 | 依赖 | 现有为什么不够 | 收益 | 状态（2026-12-27） |
 | --- | --- | --- | --- |
 | `androidx.media3:media3-transformer` | M0 只有 ExoPlayer + Session，只能播放不能编辑/导出 | 图片输入、`Composition` 合成、`Transformer.start()` 导出、进度与 `ExportResult` | **已加入**（1.11.1，Apache-2.0，ABI 无关）；仅 1 行 `version.ref = "media3"`，未升级既有组件 |
-| `androidx.media3:media3-effect` | 无图像滤镜/变换/叠加能力 | 缩放旋转、裁剪、文字/贴图叠加、自定义 `GlEffect`、音频处理 | **未显式声明**：当前随 `media3-transformer` 传递引入；M2 用其浅层 API 时再在 `libs.versions.toml` 显式登记 |
+| `androidx.media3:media3-effect` | 无图像滤镜/变换/叠加能力 | 裁剪/缩放/旋转、灰度/着色、文字叠加、自定义 `GlEffect`、音频处理 | **已显式声明**（1.11.1，2026-12-27 M2 加入 `libs.versions.toml`；此前仅随 transformer 传递引入；Apache-2.0，ABI 无关） |
 | （M4 按需）`media3-common` 已在传递依赖 | — | `AudioProcessor`、`ColorInfo` 等基础类型 | 传递依赖，M1 已用到 `MediaItem` / `MimeTypes` |
 
 **版本纪律**：与 Toolkit v0.1.0 基线同代（AGP 8.11.1 / Kotlin 2.2.0 / compileSdk 36 / media3 1.11.x）；依赖只在本仓 `gradle/libs.versions.toml` 固定，不跟 Toolkit main 漂移；如需 Toolkit 能力（`KvStore` / `FeatureFlag` / `xlog` 等），按 AndroidToolkit ADR_002 D3 通过 JitPack tag 引入，当前 M0 无此依赖。
@@ -119,7 +129,9 @@
 - **待真机确认（沿用旧 M0 未完成项）**：实际出声、切后台持续播放、通知栏/锁屏控制、耳机拔出暂停。
 - **对照清单**：[`docs/m0-acceptance-checklist.md`](./m0-acceptance-checklist.md)（A 自动门禁已勾、B 静态核对已勾、C 真机待逐项勾选）。
 
-### M1 · 最小合成导出：图片序列 + 音频 → MP4（1–2 周，约 6–8h）
+### M1 · 最小合成导出：图片序列 + 音频 → MP4（1–2 周，约 6–8h）——**已完成（2026-12-27）**
+
+> 证据：[`docs/evidence/m1.md`](./evidence/m1.md)（5 条验收对照 + 耗时/内存 + UI 走查 `docs/evidence/m1/ui-walkthrough.txt`；场景原文 `docs/evidence/m1/*.txt`，6 个场景 PASS）。
 
 **目标**：App 内一键把「3–5 张运行时生成的图片 + 一段示例 WAV」导出成 MP4，能播、能存。
 
@@ -138,7 +150,10 @@
   5. 导出耗时、峰值内存记录到 `docs/evidence/m1.md`。
 - **产出**：`pipeline/` 包（导出器 + 纯函数参数模型 + 单测）、导出页、spike 笔记、证据表。
 
-### M2 · 图像处理管线（2 周，约 8–10h）
+### M2 · 图像处理管线（2 周，约 8–10h）——**已完成（2026-12-27）**
+
+> 证据：[`docs/evidence/m2.md`](./evidence/m2.md)（3 条验收对照 + 像素对照表 + 4K 内存 + 转封装 vs 重编码；场景原文 `docs/evidence/m2/*.txt`，4 个场景 PASS）；设计依据与 API 核实：[`docs/notes/m2-image-effects.md`](./notes/m2-image-effects.md)。
+> 范围说明：效果链已在导出管线（`image/` + `ExportClip.effects`）可用并由真机场景验证；**效果参数 UI 未做**（随 M3 时间线一起暴露）；EXIF 镜像与 API 23–27 的 `BitmapFactory` 分支属已知缺口（未真机验证）。
 
 **目标**：图像不再是「原样塞进视频」，而是可缩放 / 裁剪 / 旋转 / 滤镜 / 叠加文字。
 

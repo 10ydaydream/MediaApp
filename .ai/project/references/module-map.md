@@ -15,12 +15,13 @@
 
 | Package（`com.daydreaminger.mediaapp.` 下） | 职责 | 允许依赖 | 禁止依赖 | 状态 |
 | --- | --- | --- | --- | --- |
-| `.`（根） | `MainActivity`：入口、主题包裹、通知权限引导、创建 `PlaybackConnection`；M1 spike 临时钩子（intent extra `m1_spike_mode` → `SpikeRunner`，M1 正式阶段由导出页替换） | `playback`、`ui`、`pipeline`（仅 spike 钩子，临时）、AndroidX activity/compose、`Theme.MediaApp` | 业务规则、Media3 类型 | M0 已存在（2026-12-27 起含 spike 钩子） |
+| `.`（根） | `MainActivity`：入口、主题包裹、通知权限引导、创建 `PlaybackConnection` 与 `ExportController`（导出面板状态）、「打开成片」经 `ExportIntents.openVideo` | `playback`、`ui`、`pipeline`（`ExportController` / `ExportIntents` / `ExportUiState`）、AndroidX activity/compose、`Theme.MediaApp` | 业务规则、Media3 类型 | M0 已存在（2026-12-27 M1 正式接入导出卡片） |
 | `.playback` | 播放侧：`PlaybackService`（Session/前台）、`PlaybackConnection`（MediaController 包装 + UiState）、`QueueNavigator`（纯函数）、`MusicFormat`（纯函数） | `library`、`androidx.media3.*`、kotlinx.coroutines、Android framework | `ui` 的 Composable；不反向依赖 `ui` | M0 已存在 |
-| `.library` | 素材生成与模型：`ToneLibrary`（运行时 WAV）、`DemoTrack` | java.io、kotlin stdlib、`Context`（application） | `playback`、`ui`、Media3 | M0 已存在 |
-| `.ui` | Compose 画面与组件：`MusicScreen` | `playback` 的状态类型（`PlaybackUiState`）、`MusicFormat`、Compose/Material3 | `androidx.media3.*` 类型；不得直接操作控制器 | M0 已存在 |
-| `.pipeline` | 导出编排（M1 spike 骨架，TBD-2 = 保留）：`StillFrameSpec` / `SpikeStills`（纯模型）、`ImageSequenceExporter`（静帧 → `Composition` → `Transformer` → `ExportOutcome`，`probe` 取证）、`SpikeRunner`（4 场景 spike 编排，spike-only） | `androidx.media3.transformer`（+ 传递 `common`/`effect`）、`library`（`ToneLibrary` WAV）、Android `MediaExtractor`/`MediaMetadataRetriever`、kotlinx.coroutines | `ui` 具体屏幕；`playback` | **M1 spike 骨架已存在（2026-12-27）** |
-| `.image` | （规划 M2）解码策略（`ImageDecoder`/`BitmapFactory`、`inSampleSize`）、效果链构建、测试图生成 | Android graphics、`androidx.media3.effect` | `ui`、`playback` | 计划中 |
+| `.library` | 素材生成与模型：`ToneLibrary`（运行时 WAV）、`DemoTrack`；`TestImageLibrary`（M2：4 张 640×360 测试图 + 1 张 3840×2160 4K 测试图，运行时 PNG） | java.io、kotlin stdlib、Android graphics（Bitmap/Canvas/Paint）、`Context`（application） | `playback`、`ui`、`pipeline`、Media3 | M0 已存在（M2 增 `TestImageLibrary`） |
+| `.ui` | Compose 画面与组件：`MusicScreen`、`ExportPanel`（idle/running/succeeded/failed/cancelled 五态卡片） | `playback` 的状态类型（`PlaybackUiState`）、`pipeline` 的状态与格式化（`ExportUiState` / `ExportStatus` / `ExportOutput` / `ExportFormat`）、`MusicFormat`、Compose/Material3 | `androidx.media3.*` 类型；不得直接操作控制器 / 导出器 | M0 已存在（M1 增 `ExportPanel`） |
+| `.pipeline` | 导出编排（M1 正式 + M2）：`ExportModels`（`ExportClip` / `ExportRequest` / `ExportSummary` / `ExportOutcome` / `VideoInfo` / `AudioInfo`）、`ExportNaming`、`ExportErrorMessages`、`ExportFormat`、`ExportProbe`（轨道/时长/抽帧/帧间隔探测）、`ImageSequenceExporter`（归一化 → `Composition` → `Transformer`）、`ExportController`（StateFlow 状态机）、`ExportUiState`、`ExportIntents`（FileProvider + ACTION_VIEW） | `androidx.media3.transformer` / `androidx.media3.effect`（仅 `ImageSequenceExporter` 标注 `@UnstableApi`）、`library`（`ToneLibrary` WAV、`TestImageLibrary` PNG）、`image`（解码 + 效果链）、Android `MediaExtractor`/`MediaMetadataRetriever`/`FileProvider`、kotlinx.coroutines | `ui` 具体屏幕；`playback` | **M1 正式 + M2 已存在（2026-12-27）**（spike 的 `SpikeRunner`/`StillFrameSpec` 已删除） |
+| `.image` | 图像解码与效果：`ImageGeometry`（`fitWithin` / `sampleSizeFor` / `exifRotationDegrees`）、`ImageSourceDecoder`（`ImageDecoder` API 28+ / `BitmapFactory` 回退 + `writePng`）、`ImageEffects`（`CropRegion` / `Tint` / `ImageEffects`，纯数据）、`EffectChainBuilder`（`ImageEffects` → `List<Effect>`） | Android graphics（Bitmap/Canvas/ImageDecoder/Matrix/ExifInterface）、`androidx.media3.effect`（仅 `EffectChainBuilder` 标注 `@UnstableApi`） | `ui`、`playback`、Android 播放类型 | **M2 已存在（2026-12-27）** |
+| `.dev`（`app/src/debug/java/...`，**仅 debug source set**） | 真机取证框架（release 不含）：`ScenarioActivity`（`am start --es scenario <name>`）+ `ScenarioRunner` / `ExportScenarios`（M1 6 场景）/ `EffectScenarios` + `TransmuxScenario`（M2 4 场景）+ `ScenarioSupport`（Checks / MemorySampler / Pixels / 素材准备 / 报告落盘 `filesDir/reports/<scenario>.txt`）；debug-only `AndroidManifest.xml` 另注册 `ScenarioActivity` 并给 `MainActivity` 加 `showWhenLocked`/`turnScreenOn` | 上列所有业务包（仅读公开符号）+ Android framework + `androidx.media3.transformer`/`effect`（`TransmuxScenario` 直连 `Transformer`） | release 不得引用（物理隔离在 `src/debug`）；不得放业务规则 | **M1/M2 已存在（2026-12-27）** |
 | `.timeline` | （规划 M3）时间线模型 `Clip` / `Timeline` + 纯函数 reducer + 草稿（JSON）持久化 | kotlin stdlib、kotlinx.serialization 或手写 JSON（需确认依赖） | `ui`、Media3 播放类型 | 计划中 |
 | `.audio` | （规划 M4）`AudioProcessor`（淡入淡出 / 混音）、PCM/AAC 参数模型 | `androidx.media3.common`、kotlin stdlib | `ui` | 计划中 |
 | `.camera` / `.render` | （规划 M5，可选）CameraX 录制 / 自定义 `GlEffect` 或手写 GL 实验页 | CameraX、Media3 Effect | `ui` 外的循环依赖 | 计划中 |
@@ -29,8 +30,9 @@
 ## Dependency Rules
 
 - 新增 Gradle 模块前先在这里登记并获用户确认；当前只允许 `:app`。
-- 包级依赖方向：`ui → playback → library`；`ui → playback` 只允许依赖**数据类**（`PlaybackUiState`）与纯函数对象（`MusicFormat`、`QueueNavigator.NextMode` 等），不得依赖 `PlaybackConnection` 以外的 Media3 类型；`playback` 不依赖 `ui`；`library` 不被 `playback` 以外的包依赖时才可移动。
-- `pipeline`（M1）是导出编排层，可依赖 Media3 Transformer/Effect 与 `library`（以及将来的 `image`/`audio`）；不得依赖 `ui` 或 `playback`。`pipeline` 内所有 `@UnstableApi` 用法集中并用 `@androidx.annotation.OptIn(UnstableApi::class)` 标注；`ui/` 不接触任何 Media3 类型。
+- `ui → playback → library`；`ui → playback` 只允许依赖**数据类**（`PlaybackUiState`）与纯函数对象（`MusicFormat`、`QueueNavigator.NextMode` 等），不得依赖 `PlaybackConnection` 以外的 Media3 类型；`ui → pipeline` 只允许依赖 `ExportUiState` / `ExportStatus` / `ExportOutput` / `ExportFormat`（纯数据与格式化），不得依赖 `ExportController` / `ImageSequenceExporter`；`playback` 不依赖 `ui`；`library` 不被 `playback` 以外的包依赖时才可移动。
+- `pipeline` 是导出编排层，可依赖 Media3 Transformer / `image` / `library`；不得依赖 `ui` 或 `playback`。`image` 只依赖 media3-effect（`EffectChainBuilder` 是 `@UnstableApi` 集中点），`ui` 不接触任何 Media3 类型。
+- `dev/`（`app/src/debug/java`）是取证专用：可读 `pipeline`/`image`/`library` 的公开符号并直连 Transformer，**不进 `main` source set**，release 产物不含；业务代码不得反向依赖 `dev/`。
 - 若 AI 需要一个未列出的依赖（包或库），必须停止并说明请求，不能直接编辑。
 - 新增顶层包必须：① 在 `docs/practice-plan.md` 中已有对应里程碑定义；② 在本文件 Package Table 登记；③ 在 `key-classes.md` 补关键类。
 - 测试代码（`app/src/test/java/com/daydreaminger/mediaapp/...`）与被测包同路径，只依赖 JUnit + 被测类。
@@ -47,20 +49,31 @@
 
 | Symbol | Package | Kind | Purpose | 变更风险 |
 | --- | --- | --- | --- | --- |
-| `MainActivity` | `.` | class（Activity） | LAUNCHER 入口；`setContent { MediaAppTheme + MusicScreen + 权限引导 }` | 低（manifest 引用） |
+| `MainActivity` | `.` | class（Activity） | LAUNCHER 入口；`setContent { MediaAppTheme + MusicScreen }`；`ExportController` 生命周期（`remember` + `DisposableEffect.release`）；`打开成片` 失败 Toast | 低（manifest 引用） |
 | `PlaybackConnection` | `.playback` | class | MediaController 连接 + `StateFlow<PlaybackUiState>` + 播放命令（play/pause/seekTo/playNext/playPrevious/cycleRepeat/release） | **高**（UI 依赖） |
-| `PlaybackUiState` | `.playback` | data class | `ready / tracks / currentIndex / isPlaying / positionMs / durationMs / repeat` | **高**（UI 与将来导出前试听共用） |
+| `PlaybackUiState` | `.playback` | data class | `ready / tracks / currentIndex / isPlaying / positionMs / durationMs / repeat` | **高**（UI 与导出前试听共用） |
 | `PlaybackService` | `.playback` | class（`MediaSessionService`） | 持有 ExoPlayer/Session；前台 `mediaPlayback`；`onTaskRemoved` 保留策略 | 高（manifest + Session 入口） |
 | `QueueNavigator` | `.playback` | object（纯函数） | `next` / `previous` / `nextRepeatMode`；`RepeatMode`（OFF / ONE / ALL） | 中（有单测约束） |
 | `MusicFormat` | `.playback` | object（纯函数） | `duration(millis)` / `progress(positionMs, durationMs)` / `positionFromProgress(progress, durationMs)` | 中（有单测约束） |
-| `ToneLibrary` | `.library` | object | `ensureDemoTracks(context): List<DemoTrack>`；运行时写 `filesDir/demo-audio/*.wav` | 中（M1 复用为音频输入） |
+| `ToneLibrary` | `.library` | object | `ensureDemoTracks(context): List<DemoTrack>`；运行时写 `filesDir/demo-audio/*.wav` | 中（M1 导出音频输入） |
 | `DemoTrack` | `.library` | data class | `mediaId / title / artist / file` | 中（UI 列表与播放队列共用） |
-| `MusicScreen` | `.ui` | @Composable | 播放页面（标题、示例音轨列表、进度与传输控制、循环按钮） | 低（仅 UI） |
-| `StillFrameSpec` / `SpikeStills` | `.pipeline` | data class + object（纯 Kotlin，可 JVM 单测） | 静帧规格（`argb` / `durationMs` / `name`）；默认 3 张（红/绿/蓝 4000ms，320×240，30fps）；`totalDurationMs` / `midSampleTimesMs` / `dominantColorName` | 低（M1 正式阶段可能改名/扩为参数模型） |
-| `ExportRequest` | `.pipeline` | data class | 导出请求：`audioFile` / `outputFile` / `specs` / `frameRate` / `audioLooping` / `cancelAfterMs` | 中（M1 导出页将复用或改名 `ExportConfig`） |
-| `ExportOutcome` | `.pipeline` | sealed interface | `Completed(ExportResult, elapsedMs)` / `Failed(ExportException, partialResult, elapsedMs)` / `NoCallback(elapsedMs)` | 中（取消无回调，见笔记 §6.3） |
-| `ImageSequenceExporter` | `.pipeline` | class | `suspend export(request)`（静帧 → Composition → Transformer，主线程 start）；`suspend probe(file, sampleTimesMs)`（轨道 / 容器时长 / 抽帧中心色） | 中（唯一 `@UnstableApi` 封装点，M1 正式导出器在其上扩写） |
-| `SpikeRunner` | `.pipeline` | object（spike-only） | 按 `mode`（`export`/`loop`/`error`/`cancel`）跑场景，写 logcat `M1Spike` + `filesDir/exports/spike-report.txt` | 低（M1 正式阶段删除或收编，勿在新功能里引用） |
+| `TestImageLibrary` | `.library` | object | `SPECS`（4 张 640×360×3s：solid / gradient / checkerboard / text）、`LARGE_SPEC`（3840×2160 4K gradient）、`ensureTestImages(context)` / `ensureLargeTestImage(context)`（幂等写 `filesDir/test-images/*.png`）、`totalDurationMs` | 中（M1/M2 输入素材；改尺寸/时长须同步导出预期与单测） |
+| `TestImageSpec` / `TestImage` / `TestPattern` | `.library` | data class + enum | 测试图规格（`id/title/pattern/durationMs`）与实际文件（`file/width/height`）；`TestPattern` = SOLID / GRADIENT / CHECKERBOARD / TEXT | 低 |
+| `MusicScreen` | `.ui` | @Composable | 播放页面 + 底部导出卡片（参数 `exportState` / `onExport` / `onCancelExport` / `onOpenExport`） | 低（仅 UI） |
+| `ExportPanel` | `.ui` | @Composable | 导出卡片：idle（导出示例视频）/ running（进度 + 取消导出）/ succeeded（文件名 + 摘要 + 打开成片 + 再次导出）/ failed·cancelled（文案 + 重试/重新导出） | 低（只读 `ExportUiState`） |
+| `ExportUiState` / `ExportStatus` / `ExportOutput` | `.pipeline` | data class + enum | 导出 UI 状态：`status`（IDLE/RUNNING/SUCCEEDED/FAILED/CANCELLED）、`progress`、`message`、`output`；`isRunning` / `canOpenOutput` | **高**（UI 契约） |
+| `ExportController` | `.pipeline` | class | 导出状态机：`state: StateFlow<ExportUiState>`、`export()` / `cancel()` / `release()`；在 IO 准备素材、Main 起 Transformer、取消协程后删输出 | **高**（MainActivity 持有；UI 只读 state） |
+| `ExportModels`（`ExportClip` / `ExportRequest` / `ExportSummary` / `ExportOutcome` / `VideoInfo` / `AudioInfo`） | `.pipeline` | data class + sealed interface | 导出请求（clips + audioFile + outputFile + frameRate + canvasWidth/Height）、摘要、结果（Completed / Failed(code, codeName, technicalMessage, elapsedMs) / NoCallback） | 中（有单测） |
+| `ExportNaming` | `.pipeline` | object（纯函数） | `EXPORTS_DIR = "exports"`、`fileName(timestampMs, timeZone)` → `media-export-yyyyMMdd-HHmmss.mp4` | 中（有单测） |
+| `ExportErrorMessages` | `.pipeline` | object（纯函数） | `CODE_FILE_NOT_FOUND = 2005`、`message(code, codeName)` 映射用户文案 | 中（有单测） |
+| `ExportFormat` | `.pipeline` | object（纯函数） | `percent` / `duration` / `size` / `resolution` / `summary(ExportOutput)` | 中（有单测） |
+| `ExportIntents` | `.pipeline` | object | `openVideo(context, file): Boolean`（`FileProvider` + `ACTION_VIEW` + 授权读） | 中（manifest provider 配合） |
+| `ExportProbe` | `.pipeline` | object | `tracks(file)` / `containerDurationMs` / `videoSampleStats(file, frameIntervalUs)` / `frameAt(file, atMs)`（取证与验证用） | 低（验证工具，不进 UI 路径） |
+| `ImageSequenceExporter` | `.pipeline` | class | `suspend export(request, onProgress)`：解码归一化 → `Composition` → `Transformer`（主线程 start / 300ms 轮询进度 / 取消删输出） | 中（唯一 `@UnstableApi` 导出封装点） |
+| `ImageGeometry` | `.image` | object（纯函数） | `fitWithin` / `sampleSizeFor` / `exifRotationDegrees` | 中（有单测） |
+| `ImageSourceDecoder` | `.image` | object | `decode(DecodeRequest)`（`ImageDecoder` API 28+ / `BitmapFactory` 回退）、`writePng(bitmap, output)`；返回 `DecodedImage` | 中（真机验证；Android 位无 JVM 单测） |
+| `ImageEffects` / `CropRegion` / `Tint` | `.image` | data class（纯数据） | 效果参数：`crop`（`CropRegion`，0..1 源坐标 + `toNdc()`）、`rotationDegrees`（逆时针）、`grayscale`、`tint`、`overlayText` / `overlayTextColorArgb`；`isPassthrough` / `transformsGeometry` / `rotationNormalizedDegrees` | 中（有单测；改字段=管线语义变更） |
+| `EffectChainBuilder` | `.image` | object | `build(effects, canvasWidth, canvasHeight): List<Effect>`（灰度 → 着色 → Crop → 旋转 → Presentation → Overlay） | 中（`@UnstableApi` 集中点；无 JVM 单测，靠真机抽帧） |
 
 ## Cross-Feature Dependency Log
 
@@ -83,10 +96,11 @@
 1. **应用入口**：`com.daydreaminger.mediaapp.MainActivity`（`AndroidManifest.xml` MAIN/LAUNCHER；`@style/Theme.MediaApp`；`@string/app_name` = MediaApp）。
 2. **后台媒体入口**：`com.daydreaminger.mediaapp.playback.PlaybackService`（`foregroundServiceType="mediaPlayback"`；intent-filter action `androidx.media3.session.MediaSessionService`；`exported=true`）。
 3. **状态入口**：`PlaybackConnection.state: StateFlow<PlaybackUiState>`；`collectAsState()` 后传给 `MusicScreen`。
-4. **素材落盘**：`context.filesDir/demo-audio/{demo-a4,demo-c5,demo-e5}.wav`（由 `ToneLibrary.ensureDemoTracks` 生成）。
-5. **导出落盘（M1 spike 已落地）**：`context.filesDir/exports/spike-<mode>-<ts>.mp4`（`ImageSequenceExporter`）；静帧 `context.filesDir/spike-stills/still-<i>-<name>.png`；报告 `context.filesDir/exports/spike-report.txt`。正式命名规则 M1 落地时确定。
-6. **权限**：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`（运行时请求在 `MainActivity`，Android 13+ 才需要）。
-7. **主题 / 资源**：`Theme.MediaApp`（`res/values/themes.xml`）、`ic_music_note.xml`、`strings.xml`。
+4. **素材落盘**：`context.filesDir/demo-audio/{demo-a4,demo-c5,demo-e5}.wav`（`ToneLibrary.ensureDemoTracks`）；`context.filesDir/test-images/test-image-<id>-<w>x<h>.png`（`TestImageLibrary.ensureTestImages` / `ensureLargeTestImage`）。
+5. **导出落盘（M1 正式）**：`context.filesDir/exports/media-export-yyyyMMdd-HHmmss.mp4`（`ExportNaming`）；解码归一化中间图 `context.filesDir/normalized/clip-<i>-<name>.png`；取证报告 `context.filesDir/reports/<scenario>.txt`。对外分享只经 `FileProvider`（authority `${applicationId}.fileprovider`，`res/xml/file_paths.xml` 仅暴露 `exports/`）。
+6. **权限**：`FOREGROUND_SERVICE`、`FOREGROUND_SERVICE_MEDIA_PLAYBACK`、`POST_NOTIFICATIONS`（运行时请求在 `MainActivity`，Android 13+ 才需要）；**无存储读写权限**（全部走应用私有目录 + FileProvider 授权读）。
+7. **主题 / 资源**：`Theme.MediaApp`（`res/values/themes.xml`）、`ic_music_note.xml`、`strings.xml`、`xml/file_paths.xml`。
+8. **真机取证入口（仅 debug）**：`am start -n com.daydreaminger.mediaapp/.dev.ScenarioActivity --es scenario <name>`（`m1_export` / `m1_controller` / `m1_export_3x` / `m1_cancel` / `m1_error` / `m1_open` / `m2_effects` / `m2_combo` / `m2_4k` / `m2_transmux`）。
 
 ## Project Build Commands
 
@@ -94,18 +108,18 @@
 bash scripts/check.sh                     # 一键门禁：assembleDebug + testDebugUnitTest + ktlintCheck + detekt
 bash scripts/check.sh --release           # 追加 assembleRelease（M6 起，当前未启用 R8）
 ./gradlew :app:assembleDebug              # debug APK
-./gradlew :app:testDebugUnitTest          # JVM 单测（当前 22 例：10 + 6 + 6）
+./gradlew :app:testDebugUnitTest          # JVM 单测（当前 49 例：playback 16 + image 11 + library 4 + pipeline 18）
 ./gradlew :app:ktlintCheck                # ktlint（.editorconfig，android_studio 风格，max_line_length=120）
 ./gradlew :app:detekt                     # detekt（config/detekt/detekt.yml 白名单，maxIssues=0）
+./gradlew :app:ktlintFormat               # 自动修大部分 ktlint 问题（max-line-length 仍需手修）
 ./gradlew :app:assembleRelease            # release（M6 前未配置签名 / R8）
 adb install -r app/build/outputs/apk/debug/app-debug.apk   # 真机安装
 adb shell dumpsys media_session | grep -i mediaapp               # 媒体会话核对
 adb shell dumpsys activity services com.daydreaminger.mediaapp   # 前台服务核对
-# M1 spike（每场景前先 force-stop；设备需解锁亮屏）：
+# 真机取证场景（仅 debug 包；每场景前先 force-stop；设备需解锁亮屏）：
 adb shell am force-stop com.daydreaminger.mediaapp
-adb shell am start -n com.daydreaminger.mediaapp/.MainActivity --es m1_spike_mode export  # loop|error|cancel
-adb logcat -d -s M1Spike
-adb exec-out run-as com.daydreaminger.mediaapp cat files/exports/spike-report.txt
+adb shell am start -n com.daydreaminger.mediaapp/.dev.ScenarioActivity --es scenario m1_export
+adb exec-out run-as com.daydreaminger.mediaapp cat files/reports/m1_export.txt
 ```
 
 - JDK 17+（本机为 21）；`local.properties` 的 `sdk.dir` 或 `ANDROID_HOME` 指向 SDK（compileSdk 36）。
@@ -117,5 +131,6 @@ adb exec-out run-as com.daydreaminger.mediaapp cat files/exports/spike-report.tx
 
 | Date | Change | Reason | 同步更新 |
 | --- | --- | --- | --- |
+| 2026-12-27 | **M1 正式 + M2**：`.image` 正式存在（4 文件）；`.library` 增 `TestImageLibrary`；`.pipeline` 由 spike 骨架改为正式（`ExportModels/ExportNaming/ExportErrorMessages/ExportFormat/ExportProbe/ImageSequenceExporter/ExportUiState/ExportController/ExportIntents`，删 `SpikeRunner`/`StillFrameSpec`）；`.ui` 增 `ExportPanel`；新增 debug-only `.dev`（6 文件 + 独立 manifest）；manifest 增 `FileProvider` + `res/xml/file_paths.xml`；依赖显式加 `media3-effect`；单测 22 → 49 | 完成 M1 正式阶段与 M2（含真机取证与 UI 走查） | `key-classes.md`、`project-rules.md`、`docs/evidence/m1.md`、`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`、`docs/practice-plan.md` |
 | 2026-12-27 | `.pipeline` 由规划变为已存在（M1 spike 骨架：`StillFrameSpec` / `ImageSequenceExporter` / `SpikeRunner`）；`MainActivity` 加 spike 钩子；登记 5 组新公开符号；单测 16 → 22 | M1 前置 0.5 天 spike（TBD-2 = 保留骨架） | `key-classes.md`、`project-rules.md`、`docs/notes/m1-transformer-spike.md`、`specs/m1-image-input/` |
 | 2026-12-26 | 由 AndroidToolkit `apps:music` 迁入本仓为 `:app`（包 `com.daydreaminger.mediaapp`） | ADR_002 W1–W2 拆仓 | `docs/practice-plan.md`、`docs/m0-acceptance-checklist.md` |
