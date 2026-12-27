@@ -24,6 +24,8 @@ Android 音视频练手项目：**图像处理 + 音频 → 视频**（图片序
 
 **模块解耦与架构演进（2026-12-27，规划中）**：[`docs/practice-plan.md`](docs/practice-plan.md) **§19** + 设计笔记 [`docs/notes/architecture-modularization.md`](docs/notes/architecture-modularization.md)——M3 起从单模块 `:app` 分阶段拆为 `build-logic` 约定插件 + `:core:*` 基础库（`model` 纯 JVM / `image` / `media` / `sample` / `designsystem` / `storage` / `audio` / `testing`）+ `:feature:*` 能力模块（`playback` / `editor` / `export`）+ `:lab:media` + `benchmark`；依赖单向 `app → feature → core`（feature 互不依赖，`core:model` 零 Android 依赖），不拆 `api`/`impl`、暂不上 Hilt；第三方库（Navigation 3 / kotlinx-serialization / Konsist / Roborazzi / Turbine / Media3 新模块等）按 2026-12-27 核实的版本、许可证与引入阶段列入选型表。**当前代码仍是单模块 `:app`，尚未创建任何新模块。**
 
+**知识资产沉淀（2026-12-27）**：[`docs/practice-plan.md`](docs/practice-plan.md) **§20** 定义六件套（计划 → 规格 → 原理笔记 → 实测证据 → 面试卡 → 知识库），核对 M0 / M1 / M2 已落地资产并补齐 **面试卡** [`interview-m0.md`](docs/notes/interview-m0.md) / [`interview-m1.md`](docs/notes/interview-m1.md) / [`interview-m2.md`](docs/notes/interview-m2.md)；跨仓库台账在 DevNote `20_Areas/Android/AVMedia/MediaApp实践经验验证记录.md`（分阶段 → 知识点 → 代码 → 验证）。
+
 **M1 / M2 验收证据（2026-12-27，真机 HUAWEI PCT-AL10 / Android 10 / API 29）**：
 
 - **[docs/evidence/m1.md](docs/evidence/m1.md)**：4 张测试图 × 3s + 12s 示例音轨 → 640×360@30fps H.264 + AAC MP4（12.000s / 360 帧 / 628,310 B）；连续 3 次导出耗时 2.5–3.7s、峰值 PSS 77.6–78.3 MB、无 OOM；取消无残留 0 字节文件且可重试；缺音频 `2005 / ERROR_CODE_IO_FILE_NOT_FOUND`、缺图片前置校验失败均有可读文案且无输出；FileProvider + `ACTION_VIEW` 打开成片；UI 走查（idle → 进度 → 成功 → 打开成片 → 再次导出 → 取消 → 重新导出）记录在 [`docs/evidence/m1/ui-walkthrough.txt`](docs/evidence/m1/ui-walkthrough.txt)。
@@ -72,6 +74,9 @@ docs/evidence/m2.md               M2 验收证据（像素对照表 + 4K 内存 
 docs/notes/m1-transformer-spike.md  M1 前置 spike 笔记（1.11.1 图片输入 / Composition / 回调进度取消 / 结论与修订建议）
 docs/notes/m2-image-effects.md    M2 笔记（解码策略 / Crop 替代 setScale 的依据 / 效果链顺序 / 文字叠加 / 已知缺口）
 docs/notes/architecture-modularization.md  模块化与依赖解耦设计（目标模块图 / 依赖规则 / 迁移阶段 / 2026-12-27 第三方库选型核实 / 未决项）
+docs/notes/interview-m0.md        M0 面试卡（MediaSessionService / 前台服务与系统集成 / 纯函数队列）
+docs/notes/interview-m1.md        M1 面试卡（时长口径 / 取消语义与错误码 / 合成装配与 UI 状态机）
+docs/notes/interview-m2.md        M2 面试卡（Crop+Presentation / 4K 解码内存 / 转封装 vs 重编码 / 像素容差）
 docs/evidence/m1-spike/           spike 文本证据（设备报告 / logcat / 文件清单；成片与截图不入库）
 AGENTS.md                         主规则入口（AIWorkflow 角色/门禁/任务分流 + MediaApp 工程与领域硬规则）
 .ai/                              AIWorkflow 工作流包：project/（画像/规则/事实层/规格，硬隔离区）、rules/、references/、

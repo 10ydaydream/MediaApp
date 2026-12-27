@@ -7,6 +7,7 @@
 > 2026-12-27 补充②：接入 AIWorkflow 工作流包（`.ai/`，画像 `stacks: [android]`、`tools: [workbuddy]`；`AGENTS.md` 已融合工作流角色/门禁/任务分流）；新增 **§18 求职与面试对照**（能力 → 面试题 → 证据 → 简历/演示表达）。
 > 2026-12-27 补充③：**M1 正式阶段与 M2 已在真机（HUAWEI PCT-AL10 / Android 10 / API 29）完成**：导出卡片（进度/取消/结果/打开成片）、`docs/evidence/m1.md`；`image/` 解码策略 + 效果链（裁剪缩放/旋转/灰度/着色/文字叠加）、`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`。
 > 2026-12-27 补充④：**模块解耦与架构演进（§19）**——M3 起从单模块 `:app` 分阶段拆为 `build-logic` 约定插件 + `:core:*` 基础库（model / image / media / sample / designsystem / storage / audio / testing）+ `:feature:*` 能力模块（playback / editor / export）+ `:lab:media` + `benchmark`；同步调整 §4 技术选型、§5 M3–M6 工程动作、§6 周节奏注记、§8 门禁、§13 排期与模块策略；详细设计见 [`docs/notes/architecture-modularization.md`](./notes/architecture-modularization.md)。
+> 2026-12-27 补充⑤：**知识资产沉淀（§20）**——核对 M0 / M1 / M2 已落地资产，补齐 M0–M2 面试卡（`docs/notes/interview-m0|m1|m2.md`）；DevNote 新建 `20_Areas/Android/AVMedia/MediaApp实践经验验证记录.md`（分阶段 → 知识点 → 资产 → 验证）；§20 定义「规格 → 笔记 → 证据 → 面试卡 → 知识库回写 → 事实层同步」六件套收口清单。
 
 ---
 
@@ -571,7 +572,7 @@ MP4
 
 > 目的：把「学什么 / 做什么」翻译成「面试能答什么 / 简历能写什么 / 作品能演示什么」。
 > 口径：**不背 API 名**，要能讲清五件事——数据格式、所有权、线程、时间戳、测量；没做过的不装会，只说「没做过 + 我的思路 / 取舍」。
-> 用法：每完成一个里程碑，回到本节对应行自测；把不会的写成 `docs/notes/interview-<里程碑>.md` 的「面试卡」（3 个问题 + 我的回答 + 缺口），再排进下周任务。
+> 用法：每完成一个里程碑，回到本节对应行自测；把不会的写成 `docs/notes/interview-<里程碑>.md` 的「面试卡」（3 个问题 + 我的回答 + 缺口），再排进下周任务。（M0–M2 面试卡已于 2026-12-27 补齐：`interview-m0.md` / `interview-m1.md` / `interview-m2.md`。）
 
 ### 18.1 面试考察的四类资产与本仓证据
 
@@ -799,3 +800,50 @@ MP4
 6. **M5 模块归属**（待 M5 立项）：相机 / 自定义渲染是否新开 `feature:capture`（默认先并入 `feature:editor`，自定义 `GlEffect` 放 `core:media`）。
 7. **`:core:sample` 长期定位**（待真实素材接入）：真实图库 / 相机输入落地后降为测试 / debug 专用（或并入 `core:testing`）。
 8. **`dev/` 中 `TransmuxScenario` 直连 `media3-transformer`**（阶段 1 落地时决定）：`:app` debug 保留依赖，或 `core:media` 暴露 `TransmuxProbe` 封装。
+
+---
+
+## 20. 知识资产沉淀与索引（2026-12-27）
+
+> 目的：每个阶段的实践都沉淀成「可复核、可复用、可面试」的资产，并落进对应结构，而不是散在对话或临时文件里。
+> 跨仓库台账：DevNote [`20_Areas/Android/AVMedia/MediaApp实践经验验证记录.md`](../../../20_Areas/Android/AVMedia/MediaApp实践经验验证记录.md)（分阶段 → 知识点 → 代码 → 验证 → 资产）；知识地图：[`20_Areas/Android/AVMedia/音视频与图像处理知识体系与学习路线.md`](../../../20_Areas/Android/AVMedia/音视频与图像处理知识体系与学习路线.md)。
+
+### 20.1 当前已落地资产核对（2026-12-27）
+
+| 阶段 | 状态 | 规格（`specs/`） | 原理笔记（`docs/notes/`） | 实测证据（`docs/evidence/`） | 面试卡 | 知识库落点 |
+| --- | --- | --- | --- | --- | --- | --- |
+| **M0** 音频基线 | 代码 / 16 单测 ✅；真机 C 项 🟡 | —（迁入项目，以验收清单代替） | —（设计理由写在 `PlaybackService` / `PlaybackConnection` KDoc） | `docs/m0-acceptance-checklist.md`（A/B ✅、C1–C14 待勾、D 表空） | `interview-m0.md` | DevNote 记录 §2.1 |
+| **M1** 最小合成导出 | ✅ | `.ai/project/specs/m1-image-input/`（brief / requirements / design / tasks / traceability，状态 done） | `m1-transformer-spike.md` | `m1.md` + `m1/*.txt`（6 场景 + UI 走查）+ `m1-spike/*`（3 文件） | `interview-m1.md` | 记录 §2.2；AVMedia 路线「M1 正式 + M2 实测补充」段 |
+| **M2** 图像处理管线 | ✅ 管线（效果 UI 留 M3） | —（**缺口**：无独立规格） | `m2-image-effects.md` | `m2.md` + `m2/*.txt`（4 场景） | `interview-m2.md` | 记录 §2.3；AVMedia 路线同上 |
+| **架构 §19** 模块化 | 规划（未落地） | — | `architecture-modularization.md` | — | — | 记录 §2.4 |
+| **M3–M6 / N 轨** | 未开始 | — | — | — | — | 记录 §2.5（计划产出的资产清单） |
+
+其他已有：`docs/practice-plan.md`（计划 / §11 能力分级 / §12 数据链路 / §13 排期 / §18 面试对照 / §19 模块化 / 本节）、`.ai/project/**`（事实层与规则）、`README.md`、`docs/evidence/m1/ui-walkthrough.txt`。
+
+### 20.2 六件套结构（资产放哪）
+
+| 层 | 载体 | 回答什么 | 命名规则 |
+| --- | --- | --- | --- |
+| 计划 / 决策 | `docs/practice-plan.md` | 为什么做、做到什么程度 | 唯一真源（§4 选型 / §5 里程碑 / §18 面试 / §19 模块化 / §20 索引） |
+| 规格 | `.ai/project/specs/<feature>/` | 需求与验收怎么定义、可追溯 | 5 件：brief / requirements / design / tasks / traceability |
+| 原理笔记 | `docs/notes/<主题>.md` | API 事实、踩坑、设计依据 | `m<里程碑>-<主题>.md`（架构类可不带里程碑） |
+| 实测证据 | `docs/evidence/m<N>.md` + `docs/evidence/m<N>/*.txt` | 数字从哪来、怎么复现 | 场景报告 + UI 走查；每场景前 `am force-stop` |
+| 面试卡 | `docs/notes/interview-m<N>.md` | 能脱稿讲清什么、缺口在哪 | 3 问 + 回答骨架 + 本仓证据 + 缺口 + 自评 |
+| 知识库 | DevNote `AVMedia/` 记录（本项主台账）+ 路线文档 + `知识体系/` | 跨项目复用 | 每阶段收口在记录加行并回写路线 §3 / §6 |
+
+### 20.3 当前缺口（沉淀视角）
+
+1. **M0 真机 C1–C14 未勾、D 结果表空**（后台播放 / 通知栏 / 锁屏 / 耳机拔出 / 焦点无真机证据）。
+2. **M2 无独立规格**：M2 直接按 §5 实施；后续 M3 起按 `m1-image-input` 样式建规格。
+3. **缺自动化**：UI 走查靠手点 + `uiautomator dump`；效果依赖真机抽帧；Roborazzi / Compose 测试未引（§19 阶段 2/3 后）。
+4. **技术缺口**（已写入 M1/M2 证据 §7）：EXIF 镜像未处理、API 23–27 分支未真机、`EffectChainBuilder` 无 JVM 单测、`videoFrameCount` 偶发抖动未定根因、`onFallbackApplied` 未观察到。
+5. **N 轨（C++ / JNI / 手写 MediaCodec·Muxer / AudioRecord / GL）未开始**，对应能力节点暂无实践资产。
+
+### 20.4 里程碑收口清单（每阶段照做）
+
+1. **规格**：`.ai/project/specs/<feature>/`（5 件）；确无独立规格时在该里程碑证据里写明原因。
+2. **笔记**：`docs/notes/m<N>-<主题>.md`——API 事实（版本 + 签名级）、踩坑、设计依据、与官方文档差异。
+3. **证据**：`docs/evidence/m<N>.md` + 原文 `docs/evidence/m<N>/*.txt`；真机数据带设备 / 口径 / 轮次；UI 走查带坐标与文本。
+4. **面试卡**：`docs/notes/interview-m<N>.md`（3 问 + 回答骨架 + 证据 + 缺口 + 自评）。
+5. **知识库回写**：DevNote `MediaApp实践经验验证记录.md` 对应阶段表加行；AVMedia 路线 §3 状态、§6 勾选；必要时补 `知识体系/` 对应 L 级行。
+6. **事实层与索引同步**：`docs/practice-plan.md` §5 状态 + 本节表；`.ai/project/**` 事实层；`README.md`；提交信息写「做了什么 + 证据在哪」。
