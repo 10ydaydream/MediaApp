@@ -31,7 +31,7 @@
 ## Baseline Module Boundary Policy
 
 当前只有 **`:app` 一个 Gradle 模块**（`settings.gradle.kts` 仅 `include(":app")`），没有 `:core:*` / `:feature:*` / `:libs:*`。
-包（package）是当前的模块替身边界；新增 Gradle 模块（例如 `:lab`、`:core:media`）属于 **stop condition**，必须先经用户确认并更新 `module-map.md`。
+包（package）是当前的模块替身边界；**2026-12-27 用户已明确指示按 [`docs/practice-plan.md`](../../../docs/practice-plan.md) §19 做模块解耦**：目标为 `build-logic` 约定插件 + `:core:*` 基础库 + `:feature:*` 能力模块 + `:app` 装配层（逐阶段：0 构建层 → 1 基础库 → 2 feature + 导航 → 3 audio/storage/testing → 4 lab/benchmark，详见 `module-map.md` 目标模块表与 `docs/notes/architecture-modularization.md`）。**方向已授权，但每个阶段开始前仍须在任务内说明方案并登记 `module-map.md`**；未到阶段的模块不得提前创建或提前 import。不拆 `feature:x:api` / `impl`、不拆动态特性、不引 Hilt / Koin / Metro（触发条件见 §19）。
 
 包归属基线：
 
@@ -67,10 +67,10 @@
 分包策略为按媒体域分包（Package By Feature 的单模块变体）；骨架与反模式见 `.ai/project/references/package-structure.md`。
 
 - Packaging strategy: `Package By Feature`（顶层按媒体域：`playback/`、`library/`、`ui/`、`pipeline/`、`image/` 已存在；规划 `timeline/`、`audio/`、`camera|render/`、`native/`；取证 `app/src/debug/.../dev/` 仅 debug）；**不可改为 layer-first**
-- Modularization stage: `single-module PBF`（仅 `:app`）
-- Feature root path pattern: `app/src/main/java/com/daydreaminger/mediaapp/<domain>/`
-- Feature api module pattern: 未拆模块、未拆 `api`/`impl`；跨包只暴露必要 `public` 符号并登记到 `key-classes.md`
-- Core module list: 无（没有 `:core:*`；`library/` 与将来的 `native/` 承载共享能力）
+- Modularization stage: `single-module PBF`（仅 `:app`）；**规划中（2026-12-27）**：`build-logic` + `:core:*` + `:feature:*` 分阶段迁移（§19，阶段 0–4；当前尚未创建任何新模块）
+- Feature root path pattern: `app/src/main/java/com/daydreaminger/mediaapp/<domain>/`（模块化后改为 `<module>/src/main/kotlin/com/daydreaminger/mediaapp/<domain>/`，以阶段落地为准）
+- Feature api module pattern: 未拆模块、未拆 `api`/`impl`（规划决定：不拆，见 §19）；跨包只暴露必要 `public` 符号并登记到 `key-classes.md`
+- Core module list: 当前无（没有 `:core:*`）；规划：`:core:model`（纯 JVM）/ `:core:sample` / `:core:image` / `:core:media` / `:core:designsystem` / `:core:storage` / `:core:audio` / `:core:testing`（阶段表见 `module-map.md`）
 - Existing features: `playback`（M0 播放）、`library`（示例音轨 + 测试图生成）、`ui`（播放界面 + 导出卡片）、`pipeline`（M1/M2 导出编排）、`image`（M2 解码 + 效果链）；取证 `app/src/debug/java/com/daydreaminger/mediaapp/dev/`（仅 debug）；测试在 `app/src/test/java/com/daydreaminger/mediaapp/{playback,pipeline,image,library}/`
 - Cross-feature communication mechanism: 同进程直接调用 + `StateFlow` 下发状态、回调上抛事件；不使用事件总线 / 路由库
 - Route registry entry: 无导航库、无路由表；单 Activity，页面切换由 Compose 状态决定（M3 起如需导航，先确认）
@@ -114,8 +114,8 @@
 - 新增第三方库必须记录：版本、Android 支持范围、ABI、维护状态、许可证、选择理由，并写入 `docs/practice-plan.md` §4 的依赖说明表。
 - 已加入（2026-12-27 M1 spike，经用户确认）：`androidx.media3:media3-transformer:1.11.1`（Apache-2.0、ABI 无关、仅 `version.ref = "media3"` 一行）。
 - 已显式声明（2026-12-27 M2，按默认推荐方案执行，用户跳过确认）：`androidx.media3:media3-effect:1.11.1`（同 `version.ref = "media3"`；此前仅随 transformer 传递引入，显式声明后 `image/EffectChainBuilder` 直接依赖 `Crop` / `RgbFilter` / `RgbAdjustment` / `Presentation` / `OverlayEffect` / `BitmapOverlay` / `ScaleAndRotateTransformation`）。M6 前不引入 FFmpeg / OpenCV / libyuv（属 N 轨道或 §7 选修，引入前单独确认并做许可证审查）。
-- 不引入 Toolkit 的 convention 插件或源码复制；需要 Toolkit 门面能力时按 AndroidToolkit ADR_002 通过 JitPack tag 引入（当前 M0 无此依赖）。
-- 新增质量工具（Konsist / ArchUnit 等）同样按「新增依赖」处理。
+- 不引入 Toolkit 的 convention 插件或源码复制；需要 Toolkit 门面能力时按 AndroidToolkit ADR_002 通过 JitPack tag 引入（当前 M0 无此依赖）。**2026-12-27 起多模块构建用自写 `build-logic` 约定插件**（§19 阶段 0，非 Toolkit 插件）。
+- 新增质量工具（Konsist / ArchUnit 等）同样按「新增依赖」处理。**规划但尚未引入**（状态见 `docs/practice-plan.md` §4 说明表）：Navigation 3（候选，需确认）、kotlinx-serialization（阶段 3，版本须与 Kotlin 2.2.0 兼容）、kotlinx-coroutines-test（阶段 3）、Konsist（阶段 1 后）、Roborazzi + Robolectric（阶段 2/3 后）、Turbine（可选）、media3-test-utils / inspector（可选）、Macrobenchmark（可选）。引入前仍须用户确认并按「新增依赖」登记（版本 / ABI / 许可证 / 理由 / 2026-12-27 核实结论见 `docs/notes/architecture-modularization.md` §6）。
 
 ## Verification Policy
 
@@ -140,9 +140,9 @@ bash scripts/check.sh --release  # 追加 assembleRelease（M6 起）
 
 1. 新增或升级第三方依赖、新增 Gradle 插件。
 2. 引入 NDK / CMake / `.so` / 新 ABI，或改动 `externalNativeBuild`（N1–N2 阶段）。
-3. 新增 Gradle 模块、拆分 `api` / `impl`、跨包大迁移。
+3. 新增 Gradle 模块、拆分 `api` / `impl`、跨包大迁移。（**例外**：§19 已授权阶段的模块拆分，见 Baseline Module Boundary Policy——按阶段执行并登记即可；阶段外的新模块、拆 `api`/`impl`、非 §19 范围的跨包大迁移仍属 stop condition）
 4. 新增 Android 权限，或把读写位置从应用私有目录（`filesDir`）改为公共存储 / MediaStore / 相册写回。
-5. 修改公开 API 签名：`PlaybackConnection`（含 `PlaybackUiState` 字段语义）、`PlaybackService`、`ToneLibrary.ensureDemoTracks`、`QueueNavigator`、`MusicFormat`、`TestImageLibrary`、`ExportController`（含 `ExportUiState` / `ExportStatus` / `ExportOutput` 字段语义）、`ImageSequenceExporter.export`、`ExportModels`（`ExportClip`/`ExportRequest`/`ExportOutcome`）、`ImageEffects`（含 `CropRegion`/`Tint`）。
+5. 修改公开 API 签名：`PlaybackConnection`（含 `PlaybackUiState` 字段语义）、`PlaybackService`、`ToneLibrary.ensureDemoTracks`、`QueueNavigator`、`MusicFormat`、`TestImageLibrary`、`ExportController`（含 `ExportUiState` / `ExportStatus` / `ExportOutput` 字段语义）、`ImageSequenceExporter.export`（阶段 2 计划改名 `Media3Exporter` 并实现 `Exporter` 接口，已确认）、`ExportModels`（`ExportClip`/`ExportRequest`/`ExportOutcome`）、`ImageEffects`（含 `CropRegion`/`Tint`）。
 6. 切换架构范式（`detected:MVVM` ↔ MVI）或引入 ViewModel / DI / 导航库。
 7. 引入 FFmpeg / OpenCV / libyuv / Oboe 等原生依赖（许可证 + ABI 审查）。
 8. 发布动作：改 `versionName` / `versionCode`、打 tag、启用 R8 / `minifyEnabled`、改签名配置。

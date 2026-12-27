@@ -1,6 +1,6 @@
 # Android Architecture Reference — MediaApp
 
-本文件记录 MediaApp 当前真实架构、演进路线与不可违背的边界。默认模板的通用 Android 分层规则在此按本项目事实收窄：**MediaApp 是单模块 `:app` 的媒体工具工程，不是「UI → ViewModel → Repository → API/DB」的标准业务 App**；它没有网络与数据库，核心复杂度在媒体管线与状态/线程/生命周期。
+本文件记录 MediaApp 当前真实架构、演进路线与不可违背的边界。默认模板的通用 Android 分层规则在此按本项目事实收窄：**MediaApp 当前是单模块 `:app` 的媒体工具工程，不是「UI → ViewModel → Repository → API/DB」的标准业务 App**；它没有网络与数据库，核心复杂度在媒体管线与状态/线程/生命周期。**2026-12-27 起目标架构为分阶段模块化（§19 规划、尚未执行）**：`build-logic` 约定插件 + `:core:*` 基础库 + `:feature:*` 能力模块 + `:app` 装配层，见本文末「模块化目标架构」与 [`docs/notes/architecture-modularization.md`](../../../docs/notes/architecture-modularization.md)。
 
 ## Default Architecture
 
@@ -181,7 +181,24 @@ native/      → （N1+）common 不引 jni.h；jni 只做桥接
 
 ## Non-Goals（架构上不做）
 
-- 不引入网络层、数据库、DI 框架、导航库、图片加载库（无真实需求）。
-- 不把 Media3 类型泄漏到 `ui/`。
-- 不为「看起来更工程化」拆多模块或 `api`/`impl`（YAGNI；边界稳定后再评估 `:lab`）。
+- 不引入网络层、数据库、DI 框架、图片加载库（无真实需求）；导航库在 §19 未决 #1 拍板前不引（M3 多屏默认 `enum + when`）。
+- 不把 Media3 类型泄漏到 `ui/` / `designsystem` / `feature:editor`。
+- 不为「看起来更工程化」拆多模块或 `api`/`impl`：**只按 §19 的阶段表拆**（有事实依据：≥2 消费方 / 强制边界 / 独立构建），不提前、不拆 `api`+`impl`、不拆动态特性。
 - 不把 `native/` 算法层与 JNI 桥混写。
+
+## 模块化目标架构（2026-12-27 规划，§19，**尚未执行**）
+
+| 层 | 模块 | 职责 / 边界 |
+| --- | --- | --- |
+| 构建期 | `build-logic` | 约定插件（application / library / library.compose / feature / jvm.library），统一 SDK 与 ktlint/detekt |
+| 装配 | `:app` | `MainActivity`、`MediaAppNavHost`、组合根、manifest/res、debug `dev/` 取证框架；不含业务规则 |
+| 能力 | `:feature:playback` / `:feature:export` / `:feature:editor` | 各自页面 + 状态持有者；**feature 互不依赖**，跨能力经 `core:model` 契约 + `:app` 回调 |
+| 基础库 | `:core:model`（纯 JVM）/ `:core:image` / `:core:media`（`Exporter` 接口 + `Media3Exporter`）/ `:core:designsystem` / `:core:sample` / `:core:storage` / `:core:audio` | core 不得依赖 feature / app；`core:model` 零 Android 依赖；Media3 只出现在 `core:media` / `core:image` / `core:audio`（与 `feature:playback`） |
+| 测试 | `:core:testing` | `FakeExporter` / `TestDispatcherRule` / 时钟抽象；只进 `testImplementation` |
+| 隔离 | `:lab:media`、`benchmark` | N 轨对照（手写 MediaCodec / GL、`cpp/`）与 Macrobenchmark；不进产品依赖 |
+
+- **迁移阶段**：0 构建层（M3 第 9 周）→ 1 基础库（第 9 周）→ 2 feature + 导航（第 10 周）→ 3 audio / storage / testing（M4）→ 4 lab / benchmark / Konsist（M5–M6）。每阶段验收：`check.sh` 全模块绿、单测不降、M1/M2 真机场景冒烟。
+- **状态持有者归属**：`PlaybackConnection` → `feature:playback`；`ExportController` → `feature:export`（依赖 `Exporter` 接口，可注入 `FakeExporter`）；`EditorStore`（M3）→ `feature:editor`。
+- **跨模块契约**：`Exporter` 接口（`core:media`）+ `ExportRequest` / `ExportOutcome` / `Clip` / `Timeline`（`core:model`）；`ExportUiState` 属 `feature:export` 内部契约。
+- **规则自动化**：阶段 1 后引入 Konsist 架构测试（core ↛ feature、feature 互不依赖、`core:model` 无 android import、Media3 不越界、lab ↛ core:media），进 `check.sh`。
+- 完整模块职责、代码映射与未决项：`docs/notes/architecture-modularization.md`；排期与决策：`docs/practice-plan.md` §19。

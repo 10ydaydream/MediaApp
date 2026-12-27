@@ -1,15 +1,35 @@
 # Module Map — MediaApp
 
 保持本文件实时更新。AI 在修改包依赖、新增文件或新增模块前必须先读这里。
-当前只有一个 Gradle 模块 `:app`；**包（package）承担模块边界的职责**（媒体域分包，见 `package-structure.md`）。
+**当前真实状态（2026-12-27）**：只有一个 Gradle 模块 `:app`；**包（package）承担模块边界的职责**（媒体域分包，见 `package-structure.md`）。
+**目标演进（2026-12-27 用户指示，规划中、尚未执行）**：M3 起按 [`docs/practice-plan.md`](../../../docs/practice-plan.md) **§19** 与 [`docs/notes/architecture-modularization.md`](../../../docs/notes/architecture-modularization.md) 分阶段拆模块——`build-logic` 约定插件（阶段 0）→ `:core:model`（纯 JVM）/ `:core:sample` / `:core:image` / `:core:media` / `:core:designsystem`（阶段 1）→ `:feature:playback` / `:feature:export` / `:feature:editor` + `:app` 收敛为装配层（阶段 2）→ `:core:audio` / `:core:storage` / `:core:testing`（阶段 3）→ `:lab:media` / `benchmark`（阶段 4）。**实际创建模块仍须逐阶段执行并在本文件登记**；当前未执行的阶段不得在代码里假定模块存在。
 
 ## Module Table
 
 | Module | Responsibility | Allowed dependencies | Forbidden dependencies | Owner |
 | --- | --- | --- | --- | --- |
-| `:app`（唯一模块） | 应用装配（`MainActivity`）、全部业务代码（按媒体域分包）、资源、构建与质量门禁配置 | AndroidX / Compose / Media3 / Kotlin 协程 / JUnit（单测） | 无（单模块）；不得引入网络 / 数据库 / DI / 导航库（需先确认） | 项目作者 |
+| `:app`（当前唯一模块） | 应用装配（`MainActivity`）、全部业务代码（按媒体域分包）、资源、构建与质量门禁配置 | AndroidX / Compose / Media3 / Kotlin 协程 / JUnit（单测） | 无（单模块）；不得引入网络 / 数据库 / DI / 导航库（需先确认） | 项目作者 |
 
-> 规划但**尚未创建**（创建前须经用户确认，属 stop condition）：`:lab`（对照实验页 / 手写管线）、`:core:media`（若 M3 后边界稳定再评估拆分）。
+### 目标模块表（§19 规划，**尚未创建**，按阶段落地并登记）
+
+| Module | 类型 | 职责 | 引入阶段 | 依赖规则 |
+| --- | --- | --- | --- | --- |
+| `build-logic` | composite build | 约定插件 `mediaapp.android.application` / `.library` / `.library.compose` / `.feature` / `mediaapp.jvm.library` | 阶段 0（M3 第 9 周） | 不被打包；`build-logic/settings.gradle.kts` 从 `../gradle/libs.versions.toml` 生成 `libs` |
+| `:core:model` | JVM lib | `Clip` / `Timeline` / `TimelineReducer` / `ExportRequest` / `ExportOutcome` / `ExportNaming` / `ExportErrorMessages` / `ExportFormat`（纯 Kotlin） | 阶段 1 | 零 `android.*` / `androidx.*` import；被所有模块依赖 |
+| `:core:sample` | android lib | `ToneLibrary` / `TestImageLibrary`（运行时素材，演示与测试共用） | 阶段 1 | 不依赖 feature / media3 |
+| `:core:image` | android lib | `ImageSourceDecoder` / `ImageGeometry` / `ImageEffects` / `EffectChainBuilder` | 阶段 1 | `media3-effect` 只在此 `implementation` |
+| `:core:media` | android lib | `Exporter` 接口 + `Media3Exporter`（现 `ImageSequenceExporter`）+ `ExportProbe` | 阶段 1 | 依赖 `core:image` / `core:model`；`media3-transformer` 只在此（适配点） |
+| `:core:designsystem` | android lib | `MediaAppTheme` / 色板 / 图标 / 通用组件 | 阶段 1（可延后） | 不引 Media3；被 feature 依赖 |
+| `:core:storage` | android lib | `DraftStore`（草稿 JSON）+ 目录契约 | 阶段 3 | 依赖 `core:model` + kotlinx-serialization |
+| `:core:audio` | android lib | `AudioProcessor`（淡入淡出 / 混音）+ PCM 参数模型 | 阶段 3（M4） | 依赖 `core:model` + media3-common |
+| `:core:testing` | lib | `FakeExporter` / `TestDispatcherRule` / 时钟抽象 / 断言辅助 | 阶段 3 | 只进 `testImplementation`；不依赖 feature |
+| `:feature:playback` | android feature | `PlaybackService` / `PlaybackConnection` / `MusicScreen` / `QueueNavigator` / `MusicFormat` | 阶段 2 | 依赖 `core:designsystem` / `core:sample`（按需）+ media3 exoplayer / session；**不依赖**其他 feature |
+| `:feature:export` | android feature | `ExportController` / `ExportPanel` / `ExportUiState` / `ExportIntents` | 阶段 2 | 依赖 `core:media`（经 `Exporter` 接口）/ `core:model` / `core:designsystem` |
+| `:feature:editor` | android feature | `EditorStore` / `EditorScreen` / 时间线列表 / 效果参数面板 | 阶段 2（M3） | 依赖 `core:model` / `core:storage` / `core:designsystem`；不直接依赖 `core:media` |
+| `:lab:media` | lab | 手写 MediaCodec / MediaMuxer 对照、GL 实验页、`cpp/`（CMake） | 阶段 4（M5） | **不得**依赖 `core:media`；只可借 `core:sample` / `core:model`；不进 `:app` 产品依赖 |
+| `benchmark` | benchmark | Macrobenchmark（启动 / 页面切换） | 阶段 4（M6，可选） | 不引业务实现细节 |
+
+> 全局规则：`app → feature:* → core:*` 单向；`core:* ↛ feature:*` / `feature:* ↛ app`；`feature:A ↛ feature:B`（跨能力经 `core:model` 契约 + `:app` 组合根回调）；Media3 类型只允许出现在 `core:media` / `core:image` / `core:audio` / `feature:playback`；不拆 `feature:x:api` / `impl`；不引 Hilt / Koin / Metro（触发条件见 §19）。
 
 ## Package Table（模块内的「子模块」）
 
@@ -29,7 +49,8 @@
 
 ## Dependency Rules
 
-- 新增 Gradle 模块前先在这里登记并获用户确认；当前只允许 `:app`。
+- 新增 Gradle 模块前先在这里登记并获用户确认；当前只允许 `:app`。**2026-12-27 用户已明确指示做模块解耦**：按 §19 的阶段表执行，每完成一个阶段在本文件「目标模块表」把对应模块标记为已创建并补实际依赖；未到阶段的模块不得提前创建或提前 import。
+- 多模块落地后（阶段 1 起）：`scripts/check.sh` 聚合全部模块（JVM 模块 `test`、Android 模块 `testDebugUnitTest`）；新增 Konsist 架构测试把上表规则变成断言（规则清单见 `docs/notes/architecture-modularization.md` §7）。
 - `ui → playback → library`；`ui → playback` 只允许依赖**数据类**（`PlaybackUiState`）与纯函数对象（`MusicFormat`、`QueueNavigator.NextMode` 等），不得依赖 `PlaybackConnection` 以外的 Media3 类型；`ui → pipeline` 只允许依赖 `ExportUiState` / `ExportStatus` / `ExportOutput` / `ExportFormat`（纯数据与格式化），不得依赖 `ExportController` / `ImageSequenceExporter`；`playback` 不依赖 `ui`；`library` 不被 `playback` 以外的包依赖时才可移动。
 - `pipeline` 是导出编排层，可依赖 Media3 Transformer / `image` / `library`；不得依赖 `ui` 或 `playback`。`image` 只依赖 media3-effect（`EffectChainBuilder` 是 `@UnstableApi` 集中点），`ui` 不接触任何 Media3 类型。
 - `dev/`（`app/src/debug/java`）是取证专用：可读 `pipeline`/`image`/`library` 的公开符号并直连 Transformer，**不进 `main` source set**，release 产物不含；业务代码不得反向依赖 `dev/`。
@@ -131,6 +152,7 @@ adb exec-out run-as com.daydreaminger.mediaapp cat files/reports/m1_export.txt
 
 | Date | Change | Reason | 同步更新 |
 | --- | --- | --- | --- |
+| 2026-12-27 | **模块化规划（未创建任何模块）**：记录 §19 目标模块表（`build-logic` + 8 个 `:core:*` + 3 个 `:feature:*` + `:lab:media` + `benchmark`）与依赖规则；当前仍只有 `:app` | 用户指示「基于学习路线做模块解耦、拆分能力与基础库、结合最新第三方库调整路线」 | `docs/practice-plan.md` §4/§5/§6/§8/§13/§19、`docs/notes/architecture-modularization.md`、`package-structure.md`、`architecture.md`、`project-rules.md`、`project.prompt.md` |
 | 2026-12-27 | **M1 正式 + M2**：`.image` 正式存在（4 文件）；`.library` 增 `TestImageLibrary`；`.pipeline` 由 spike 骨架改为正式（`ExportModels/ExportNaming/ExportErrorMessages/ExportFormat/ExportProbe/ImageSequenceExporter/ExportUiState/ExportController/ExportIntents`，删 `SpikeRunner`/`StillFrameSpec`）；`.ui` 增 `ExportPanel`；新增 debug-only `.dev`（6 文件 + 独立 manifest）；manifest 增 `FileProvider` + `res/xml/file_paths.xml`；依赖显式加 `media3-effect`；单测 22 → 49 | 完成 M1 正式阶段与 M2（含真机取证与 UI 走查） | `key-classes.md`、`project-rules.md`、`docs/evidence/m1.md`、`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`、`docs/practice-plan.md` |
 | 2026-12-27 | `.pipeline` 由规划变为已存在（M1 spike 骨架：`StillFrameSpec` / `ImageSequenceExporter` / `SpikeRunner`）；`MainActivity` 加 spike 钩子；登记 5 组新公开符号；单测 16 → 22 | M1 前置 0.5 天 spike（TBD-2 = 保留骨架） | `key-classes.md`、`project-rules.md`、`docs/notes/m1-transformer-spike.md`、`specs/m1-image-input/` |
 | 2026-12-26 | 由 AndroidToolkit `apps:music` 迁入本仓为 `:app`（包 `com.daydreaminger.mediaapp`） | ADR_002 W1–W2 拆仓 | `docs/practice-plan.md`、`docs/m0-acceptance-checklist.md` |

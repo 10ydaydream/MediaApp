@@ -6,6 +6,7 @@
 > 2026-12-27 补充：合入《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》——新增 §11–§16（能力分级 P0/P1/P2、三条底层数据链路、双轨 20 周排期、AI 提效工作流、正确性与性能验收补充、优先级取舍），项目级 AI 规则见 [`AGENTS.md`](../AGENTS.md)。
 > 2026-12-27 补充②：接入 AIWorkflow 工作流包（`.ai/`，画像 `stacks: [android]`、`tools: [workbuddy]`；`AGENTS.md` 已融合工作流角色/门禁/任务分流）；新增 **§18 求职与面试对照**（能力 → 面试题 → 证据 → 简历/演示表达）。
 > 2026-12-27 补充③：**M1 正式阶段与 M2 已在真机（HUAWEI PCT-AL10 / Android 10 / API 29）完成**：导出卡片（进度/取消/结果/打开成片）、`docs/evidence/m1.md`；`image/` 解码策略 + 效果链（裁剪缩放/旋转/灰度/着色/文字叠加）、`docs/evidence/m2.md`、`docs/notes/m2-image-effects.md`。
+> 2026-12-27 补充④：**模块解耦与架构演进（§19）**——M3 起从单模块 `:app` 分阶段拆为 `build-logic` 约定插件 + `:core:*` 基础库（model / image / media / sample / designsystem / storage / audio / testing）+ `:feature:*` 能力模块（playback / editor / export）+ `:lab:media` + `benchmark`；同步调整 §4 技术选型、§5 M3–M6 工程动作、§6 周节奏注记、§8 门禁、§13 排期与模块策略；详细设计见 [`docs/notes/architecture-modularization.md`](./notes/architecture-modularization.md)。
 
 ---
 
@@ -100,10 +101,15 @@
 | **Media3 Transformer + Effect + Common（1.11.x）** | 官方现网主推的编辑/导出栈：图片输入、`Composition` 多序列、`EditedMediaItemSequence`、音频 `AudioProcessor`、`ScaleAndRotateTransformation` / `OverlayEffect` 等内置效果；能最快做出「图片 + 音频 → MP4」的可用产物 | 纯手写 `MediaCodec` + `MediaMuxer`：能理解原理但工作量数倍，先作为 M2/M6 的原理对照实验，不作为主路径 |
 | **Media3 ExoPlayer + Session（已在 M0）** | 音频基线已跑通（`PlaybackService` + `PlaybackConnection` + 16 单测）；后续导出前的试听也用它 | 平台 `MediaPlayer`：无 Composition/预览能力 |
 | **Kotlin + Compose + 单向数据流** | 与既有仓库风格一致；时间线/参数面板是典型状态驱动 UI | View 体系：无收益 |
-| **单模块 `:app` 起步** | 当前只有 UI + pipeline 两类代码，拆模块会先制造 Gradle 噪音 | 立即拆 `:core:media` / `:feature:editor`：等 M3 时间线模型稳定后再评估（YAGNI） |
+| **单模块 `:app` → 分阶段模块化（§19）** | M1/M2 阶段单模块避免 Gradle 噪音（包即边界）；M3 起播放 / 编辑 / 导出三能力并存、包边界被跨能力调用穿过，此时按 §19 分阶段拆 `build-logic` 约定插件 + `:core:*` 基础库 + `:feature:*` 能力模块，每步可回归 | 一步铺开 15 个模块 / 提前拆 `feature:x:api+impl`：先制造构建噪音与空模块；仅在「≥2 消费方 / 强制边界 / 独立构建（`:lab:media`）」三条之一成立时才拆（YAGNI） |
 | **Media3Effect / SurfaceProcessor 优先于手写 GL** | M5 自定义 shader 先走 Media3 官方封装，少踩 EGL/Surface 生命周期坑 | 直接写 `GLSurfaceView` + `SurfaceTexture`：作为 M5 的原理实验页（可选） |
 | **CameraX（M5 可选）** | `VideoCapture` + `Recorder` 是最短的「拍摄素材进时间线」路径；`ImageCapture` 拍图同理 | `Camera2`：仅 M5 需要多摄/手动控制时再对照 |
 | **FFmpeg**：暂不引入 | NDK 构建、体积与合规评估成本高；先官方栈保交付 | 岗位要求明确时（§7）用命令行/NDK spike 对照，不进入主线依赖 |
+| **build-logic 约定插件（自写，NiA 范式）** | 多模块后避免每个 `build.gradle.kts` 复制 android/compose/ktlint/detekt 配置；模块脚本只剩依赖声明（官方大型项目指南 + Now in Android 做法） | 各模块自写配置（重复且阈值会漂移）/ 用 AndroidToolkit 的 convention 插件（ADR_002 不混用）；阶段 0 落地 |
+| **包先行、模块随后；不拆 `api` / `impl`** | 单团队单 App，无独立发布 / 跨 feature 导航 key 需求；边界以现有包为事实依据再物理化 | 立即拆 `feature:x:api` + `impl`（NiA 为多团队 / 多 App 复用准备）：本项目无此需求 |
+| **手工 DI 组合根（不上 Hilt / Metro / Koin）** | 模块约 15 个但装配单层（`:app` 构造依赖下传），无全局作用域需求 | Hilt（KSP；KSP 2.3.15 要求 KGP 2.2.10+，本仓 2.2.0 不满足）/ Metro（Kotlin-first，本轮未核实）/ Koin：等出现全局作用域或跨模块装配重复 ≥3 处再评估（§19 触发条件） |
+| **测试：test-double（fake 实现接口）+ 可选 Roborazzi / Konsist** | NiA 不引 mock 库（fake 实现接口，配合状态机单测）；Roborazzi 做 JVM 截图回归（替掉手点 UI 走查）；Konsist 把依赖规则写成架构测试 | MockK / Mockito（不引）；Paparazzi（与 Robolectric 生态不兼容，不选） |
+| **导航：M3 前不引库；多屏后再评估 Navigation 3** | 现状单屏；Navigation 3 已稳定（1.2.x，2026-11）但依赖 Compose 1.10+，本仓 Compose BOM 2024.10.00 需一并升级（stop condition） | 立即引入 Navigation Compose 2.10.x / Navigation 3：**2026-12-27 已决定暂不引入**——M3 用 `enum + when` 切换（§19.7 #1）；Navigation 3 留作后续可选（需先完成 Compose 升级评估） |
 
 **新增依赖说明**（`media3-transformer` 已于 2026-12-27 spike 加入 `gradle/libs.versions.toml`，见 [`docs/notes/m1-transformer-spike.md`](./notes/m1-transformer-spike.md) §2）：
 
@@ -112,6 +118,14 @@
 | `androidx.media3:media3-transformer` | M0 只有 ExoPlayer + Session，只能播放不能编辑/导出 | 图片输入、`Composition` 合成、`Transformer.start()` 导出、进度与 `ExportResult` | **已加入**（1.11.1，Apache-2.0，ABI 无关）；仅 1 行 `version.ref = "media3"`，未升级既有组件 |
 | `androidx.media3:media3-effect` | 无图像滤镜/变换/叠加能力 | 裁剪/缩放/旋转、灰度/着色、文字叠加、自定义 `GlEffect`、音频处理 | **已显式声明**（1.11.1，2026-12-27 M2 加入 `libs.versions.toml`；此前仅随 transformer 传递引入；Apache-2.0，ABI 无关） |
 | （M4 按需）`media3-common` 已在传递依赖 | — | `AudioProcessor`、`ColorInfo` 等基础类型 | 传递依赖，M1 已用到 `MediaItem` / `MimeTypes` |
+| `androidx.navigation3:navigation3-runtime` + `navigation3-ui` | 单 Activity 单屏，无导航 | M3 多屏（播放 / 编辑 / 导出）的 Compose-first 导航（`NavDisplay` + `NavKey`） | **暂不引入（2026-12-27 决定，§19.7 #1）**：M3 阶段 2 用 `enum + when`；Navigation 3（稳定 1.2.2，Apache-2.0）留作后续可选，届时需先评估 Compose BOM 升级（现 2024.10.00 → 需 Compose ≥1.10） |
+| `kotlinx-serialization-json` + `org.jetbrains.kotlin.plugin.serialization` | 草稿 JSON 手写易错、无 schema | 时间线 / 草稿持久化（`:core:storage`） | **计划（M3 阶段 3）**：最新 1.13.0（2026-11-11，基于 Kotlin 2.4.10）**不可直接用**，须选与 Kotlin 2.2.0 metadata 兼容的旧代版本；Apache-2.0 |
+| `org.jetbrains.kotlinx:kotlinx-coroutines-test` | 现有单测只覆盖纯函数，状态机难测 | `ExportController` / `EditorStore` 状态机单测（`runTest` + 注入 `TestDispatcher`） | **计划（阶段 3）**：同 `kotlinx-coroutines` 1.9.0（不顺手升协程）；Apache-2.0 |
+| `app.cash.turbine:turbine` | 同上 | `StateFlow` 状态序列断言 | **可选（阶段 3）**：手写 `take(n).toList()` 够用则不引；Apache-2.0；版本引入时登记 |
+| `com.lemonappdev:konsist` | 依赖方向靠人工 review | 架构测试进 `check.sh`（core ↛ feature、ui 不引 media3、`core:model` 无 android import 等） | **计划（阶段 1 后）**：Apache-2.0（引入时复核）；版本引入时登记 |
+| `io.github.takahirom.roborazzi:roborazzi` / `roborazzi-compose` + Robolectric | UI 走查靠真机手点，不可回归 | `ExportPanel` 五态、编辑页、design system 的 JVM 截图基线 | **计划（阶段 2/3 后）**：1.82.0（2026-12-13）；Apache-2.0；需 Robolectric 4.10+ 与 `@GraphicsMode(NATIVE)`；golden PNG 入库为规则例外（§19 未决 #4） |
+| `androidx.media3:media3-test-utils` / `-robolectric` / `media3-inspector` | 缺播放器测试工具与轨道检查 | 播放器测试 / 导出文件轨道检查（与 `ExportProbe` 对照） | **可选（M6）**：随 media3 1.11.x（1.11 新增模块，坐标以 1.11.1 实际发布为准）；Apache-2.0 |
+| `androidx.benchmark`（Macrobenchmark） | 启动 / 滑动基线无工具 | M6 基线 profile 与 UI 基准 | **可选（M6）**：Apache-2.0；测不到后台导出（导出基准仍走 `ScenarioRunner`） |
 
 **版本纪律**：与 Toolkit v0.1.0 基线同代（AGP 8.11.1 / Kotlin 2.2.0 / compileSdk 36 / media3 1.11.x）；依赖只在本仓 `gradle/libs.versions.toml` 固定，不跟 Toolkit main 漂移；如需 Toolkit 能力（`KvStore` / `FeatureFlag` / `xlog` 等），按 AndroidToolkit ADR_002 D3 通过 JitPack tag 引入，当前 M0 无此依赖。
 
@@ -179,6 +193,7 @@
   2. 调整任意片段顺序/时长后重新导出，结果与时间线一致；
   3. 草稿可持久化（`filesDir` JSON 即可），杀进程重进可恢复。
 - **产出**：`timeline/` 包（模型 + reducer + 单测）、编辑页、`docs/notes/m3-transitions.md`（限制与替代方案）。
+- **工程（§19 阶段 0–2）**：`build-logic` 约定插件；拆 `:core:model`（`Clip/Timeline/TimelineReducer` + 迁 `ExportNaming/ExportErrorMessages/ExportFormat` + `ExportModels` 纯数据）/ `:core:sample` / `:core:image` / `:core:media`（`ImageSequenceExporter` → `Media3Exporter` 实现 `Exporter` 接口）/ `:core:designsystem`（`MediaAppTheme`）与 `:feature:playback` / `:feature:export` / `:feature:editor`，`:app` 收敛为装配层（导航 + 组合根）；`:core:storage` 草稿 JSON（依赖版本见 §4 说明表）。**模块化不替代 M3 验收**：功能验收与迁移冲突时先保验收，迁移顺延到缓冲周（§19.4）。
 
 ### M4 · 音频处理（1–2 周，约 5–6h）
 
@@ -190,6 +205,7 @@
   2. 双轨混音后峰值 ≤ 0 dBFS、不削波；
   3. 音画同步偏差 ≤ 1 帧（记录测量方法）。
 - **产出**：`audio/` 包、能量对比数据、`docs/evidence/m4.md`。
+- **工程（§19 阶段 3）**：`:core:audio`（`FadeAudioProcessor` 等）；`:core:storage` 草稿落盘收尾；`:core:testing`（`FakeExporter` / `TestDispatcherRule` / 时钟抽象）+ `kotlinx-coroutines-test`（可选 Turbine），把 `ExportController` / `EditorStore` 状态机单测补齐。
 
 ### M5 · 相机与自定义渲染（2 周，可选）
 
@@ -202,6 +218,7 @@
   2. 录制的视频可进入时间线并参与导出；
   3. 若实现手写 GL 实验页：记录 EGL 初始化 / 纹理上传 / 帧率数值。
 - **产出**：`camera/` 或 `render/` 包、GL 实验页（可选）、`docs/notes/m5-shader.md`。
+- **工程（§19 阶段 4）**：手写编解码 / GL 对照进 `:lab:media`（不依赖 `core:media`，只借 `core:sample` 素材）；可选 Roborazzi 截图基线（`ExportPanel` 五态 + 编辑页）。
 
 ### M6 · 性能、稳定性与交付（1–2 周）
 
@@ -213,12 +230,14 @@
 - 文档：README 补齐截图/GIF、已知限制、`docs/evidence/m6.md`（基线表 + 对比）。
 - **验收**：release APK 可安装并走通 M1–M4 验收清单；证据表齐全；无 crash / ANR；按 §15 的正确性与性能验收表（Buffer 安全 / 内存趋势 / P50·P95 / 稳定性）逐项核对。
 - **产出**：release APK、性能基线报告、README 终版。
+- **工程（§19 阶段 4 收尾）**：`benchmark` 模块（Macrobenchmark，可选）；Konsist 架构测试全量接入 `check.sh`；模块依赖图与构建命令文档化（`module-map.md`）；Roborazzi golden 基线入库（若已引入）。
 
 ---
 
 ## 6. 周节奏（下班场景，10–12 周）
 
 > 原则：工作日下班 1–2h 做「能在一晚内收口」的小任务（写一个纯函数 + 单测 / 跑一次实验）；周末 2–4h 做「需要真机 / 长耗时导出」的集成验收。P1 上线窗口（W3–W10）降速，只保 M1/M2 的轻量推进；宁可延后，不挤占交付。
+> **2026-12-27 调整**：下表是 2026-12-26 版（M1 起点的 10–12 周节奏），第 1–8 周已随 M0–M2 完成而过去，保留作历史口径；**M3 起的周节奏以 §13（20 周双轨第 9–20 周）与 §19.4（模块化阶段时间线）为准**。
 
 | 周 | 主线 | 下班动作 | 周末 | 产出 |
 | --- | --- | --- | --- | --- |
@@ -253,7 +272,8 @@
 
 - **本仓自带**：`ktlint`（`.editorconfig`，android_studio 风格、max_line_length=120、允许尾逗号）+ `detekt`（`config/detekt/detekt.yml` 白名单式，阈值与 Toolkit 同源）；`testDebugUnitTest`；`assembleDebug`（M6 起加 `assembleRelease` / R8）。
 - **一键检查**：`./scripts/check.sh`（debug 构建 + 单测 + ktlint + detekt；`--release` 追加 `assembleRelease`），已随 M0 预置；GitHub Actions `.github/workflows/ci.yml` 同口径（无设备步骤）。
-- **不依赖 Toolkit 的 convention 插件**（ADR_002 D3.5）：构建配置自持，几十行可见；规则文件直接复制同源，避免「规则在 A 仓、代码在 B 仓」的漂移。
+- **不依赖 Toolkit 的 convention 插件**（ADR_002 D3.5）：M1/M2 单模块期构建配置自持（几十行可见）；M3 起按 §19 引入**自写** `build-logic` 约定插件（仍不依赖 Toolkit 的 convention 插件），规则文件（`.editorconfig` / `config/detekt/detekt.yml`）仍直接复制同源（单份），避免「规则在 A 仓、代码在 B 仓」的漂移。
+- **多模块后（§19 阶段 1 起）**：每个模块由约定插件统一挂 `ktlintCheck` / `detekt`（阈值只有一份，`maxIssues = 0` 不放宽）；`scripts/check.sh` 聚合全部模块——JVM 模块跑 `test`、Android 模块跑 `testDebugUnitTest`（不用 Android 模块的 `test`，它会同时跑 debug/release 变体），聚合写法在阶段 0 确定并写入 `module-map.md` 构建命令；Konsist 架构测试（阶段 1 后）进 `check.sh`，规则不通过等同门禁失败。
 - **提交纪律**：小步提交，消息说明「做了什么 + 证据在哪」；每个里程碑有对应 commit 或 tag（`v0.2.0-m1` 等，按需）。
 - **文档真源**：本文件是 MediaApp 实践计划的唯一真源；AndroidToolkit 的 `docs/practice-e-music-app.md` 只保留迁移说明，不再更新。
 
@@ -413,12 +433,12 @@ MP4
 | 3–4 | M1 UI + 轨道校验 + 证据表 | **N2**：CMake / `.so` / ABI + JNI 动态注册、引用管理、DirectByteBuffer（阶段 A 第 3–4 周） | `docs/evidence/m1.md`；真机 `arm64-v8a` 调通 `.so` |
 | 5–6 | M2 解码策略（`ImageDecoder`/`inSampleSize`/EXIF）+ 效果链 | **N3**：RGB/YUV420/NV12/I420、stride/pixelStride、libyuv 转换（阶段 B 第 5、7 周） | 4K 图不 OOM；YUV 转换与参考结果一致 |
 | 7–8 | M2 收口（滤镜/叠加导出帧对比、转封装 vs 重编码） | **N3 续**：OpenCV 基础（缩放/裁剪/滤波/阈值/轮廓）或轻量 C++ 实现；CameraX `ImageAnalysis` 帧接入（阶段 B 第 6、8 周） | 导出帧对比报告；实时帧队列有界不堆积 |
-| 9–10 | M3 时间线模型 + 裁剪/拼接 | **N3 收尾（可选：透视矫正 / OCR 接 SDK）**；开始 **N4 媒体探测**：用 `MediaExtractor`/`MediaMetadataRetriever` 读自己导出的文件（阶段 B 第 9 周 + 阶段 C 第 11 周概念） | M3 导出正确；媒体探测报告（容器/轨道/时间戳） |
-| 11–12 | M3 UI + 转场限制记录 + 草稿持久化 | **N4**：手写解码链路 `MediaExtractor → MediaCodec Decoder → Surface`（阶段 C 第 13 周） | 能解释输入/输出 Buffer、格式变化、EOS；解码帧与 Transformer 一致 |
-| 13–14 | M4 音频处理（裁剪/淡入淡出/混音） | **N4 续**：手写编码导出 `MediaCodec Encoder → MediaMuxer`（阶段 C 第 14 周） | 手写 MP4 可播放；M4 的 RMS/同步数据 |
-| 15–16 | M4 证据 + 缓冲/回写；M5 起步（可选） | **N5**：`AudioRecord` PCM → `AudioTrack` 对拍 → AAC 编码 → 与视频轨道合并（阶段 C 第 10、15 周） | PCM 无变速/错声道；AAC 轨道与时长正确 |
-| 17–18 | M5：Media3Effect 自定义滤镜 / CameraX 录制 | **N6**：OpenGL ES 纹理 / Shader / FBO + EGL / SurfaceTexture → 编码器输入 Surface 实时滤镜（阶段 D 第 16–17 周，可裁） | 滤镜进入导出文件；EGL 流程可解释 |
-| 19–20 | M6：性能 / 稳定性 / 交付（R8、`scripts/check.sh --release`、基线表） | **E 阶段**：整合、基准（Perfetto / 耗时 / 内存 / 帧率）、异常恢复、文档与演示（第 18–20 周） | 基线报告 + §15 验收表 + 最终验收清单勾选 |
+| 9–10 | M3 时间线模型 + 裁剪/拼接；**模块化阶段 0–1**：`build-logic` 约定插件 + `:core:model` / `:core:sample` / `:core:image` / `:core:media`（§19.4） | **N3 收尾（可选：透视矫正 / OCR 接 SDK）**；开始 **N4 媒体探测**：用 `MediaExtractor`/`MediaMetadataRetriever` 读自己导出的文件（阶段 B 第 9 周 + 阶段 C 第 11 周概念） | M3 导出正确；媒体探测报告（容器/轨道/时间戳）；模块依赖图 + `check.sh` 全模块绿 + 单测不降 |
+| 11–12 | M3 UI + 转场限制记录 + 草稿持久化；**模块化阶段 2–3 起步**：`:feature:playback` / `:export` / `:editor` + 导航（方案 A：`enum + when`，默认）+ `:core:designsystem` + `:core:storage`；Konsist 起步（§19.4） | **N4**：手写解码链路 `MediaExtractor → MediaCodec Decoder → Surface`（阶段 C 第 13 周） | 能解释输入/输出 Buffer、格式变化、EOS；解码帧与 Transformer 一致；`:app` 只剩装配层 |
+| 13–14 | M4 音频处理（裁剪/淡入淡出/混音）；**模块化阶段 3**：`:core:audio` + `:core:testing`（`FakeExporter` / `TestDispatcherRule`） | **N4 续**：手写编码导出 `MediaCodec Encoder → MediaMuxer`（阶段 C 第 14 周） | 手写 MP4 可播放；M4 的 RMS/同步数据；状态机单测（fake 替身） |
+| 15–16 | M4 证据 + 缓冲/回写；M5 起步（可选）；可选 Roborazzi 截图基线（§19 阶段 4） | **N5**：`AudioRecord` PCM → `AudioTrack` 对拍 → AAC 编码 → 与视频轨道合并（阶段 C 第 10、15 周） | PCM 无变速/错声道；AAC 轨道与时长正确 |
+| 17–18 | M5：Media3Effect 自定义滤镜 / CameraX 录制；**模块化阶段 4**：`:lab:media`（对照实验与 `cpp/` 隔离） | **N6**：OpenGL ES 纹理 / Shader / FBO + EGL / SurfaceTexture → 编码器输入 Surface 实时滤镜（阶段 D 第 16–17 周，可裁） | 滤镜进入导出文件；EGL 流程可解释；lab 不进产品依赖 |
+| 19–20 | M6：性能 / 稳定性 / 交付（R8、`scripts/check.sh --release`、基线表）；`benchmark`（可选）+ Konsist 全量 + 模块依赖图收尾 | **E 阶段**：整合、基准（Perfetto / 耗时 / 内存 / 帧率）、异常恢复、文档与演示（第 18–20 周） | 基线报告 + §15 验收表 + 最终验收清单勾选 |
 
 **阶段交付对应**：
 
@@ -430,7 +450,7 @@ MP4
 | D GPU 与实时滤镜 | 16–17 | 实时 GPU 滤镜录制 Demo | `render/` 或 GL 实验页（M5） |
 | E 整合、性能与工程化 | 18–20 | 可复现构建的 Demo 工程 + 基线 + 文档 | M6 交付物 + `docs/evidence/` |
 
-> 模块策略：继续单模块 `:app` 起步；`native/` 用 CMake（`externalNativeBuild`）接入，代码按 `cpp/` 分包；**等边界稳定、确实需要复用或独立构建时再拆 `:lab` 模块 / AAR**，不一开始铺开多模块（沿用附件 §4 的「单仓库、少模块」原则）。
+> 模块策略（**2026-12-27 调整 → 详见 §19 与 [`docs/notes/architecture-modularization.md`](./notes/architecture-modularization.md)**）：原「继续单模块 `:app` 起步、等边界稳定再拆 `:lab` / AAR」已由用户指示升级为**分阶段模块化**——阶段 0 `build-logic` 约定插件 → 阶段 1 `:core:*` 基础库（`model` / `sample` / `image` / `media` / `designsystem`）→ 阶段 2 `:feature:*` 能力模块（`playback` / `export` / `editor`）+ 导航 → 阶段 3 `:core:audio` / `:core:storage` / `:core:testing` → 阶段 4 `:lab:media`（`cpp/` 用 CMake `externalNativeBuild` 接入）与 `benchmark`。每阶段须 `scripts/check.sh` 全模块绿、单测不降、M1/M2 真机场景回归；不拆 `api`/`impl`、不拆动态特性。`native/`（N1–N2）随 `:lab:media` 落地，不再单独拆 `:lab` 模块。
 
 ---
 
@@ -543,6 +563,7 @@ MP4
 - 知识库现状：DevNote `20_Areas/Android` 目录检索（2026-12-26）；AndroidToolkit `docs/practice-e-music-app.md`、`docs/adr/ADR_002-repo-split-strategy.md`。
 - 附件《Android 图像处理 + NDK + 音视频：AI 提效精简学习计划 v2.0》（20 周，2026-12-27 合入）：其 §2 知识分级、§3 AI 工作流、§6 三条数据链路、§7 验收、§10 优先级分别对应本文 §11–§16；其 §8 资料清单（NDK/JNI、CMake、OpenCV、libyuv、CameraX、Media3、MediaCodec、FFmpeg、OpenGL ES、Oboe、Perfetto、cppreference）并入 DevNote `20_Areas/Android/AVMedia/音视频与图像处理知识体系与学习路线.md` 的现网资源。
 - AIWorkflow 工作流包（2026-12-27 接入）：`10_Projects/AIWorkflow/.ai/`（内核规范 12 个、内核技能 11 个、android 能力包 13 个、OpenSpec 模板 8 个）；本仓落地为 `.ai/`（项目事实层在 `.ai/project/`，硬隔离区）+ `AGENTS.md` + `.workbuddy/skills/`（23 个技能薄壳）。§18 的能力→面试对照沿用同一份能力分级与证据表。
+- 模块化与第三方库（2026-12-27 检索，详见 `docs/notes/architecture-modularization.md` §9）：Now in Android（`docs/ModularizationLearningJourney.md`、`build-logic/convention`、`core:testing`、`benchmarks`）；Android Developers《大型项目构建指南》（`/build/large-projects`）与《Android build 结构》；Navigation 3 发布页（1.0.0 2025-11-19、1.2.0 2026-09-23、1.2.2 2026-11/12）；Roborazzi 1.82.0（2026-12-13，1.56.0 起兼容 AGP 9）；kotlinx.serialization 1.13.0（2026-11-11）与 kotlinx.coroutines 1.11.0 / 1.12.0-rc01；Media3 1.11.2（2026-12-21）与 1.12.0-rc01（2026-11-25，minSdk 24）。
 
 ---
 
@@ -600,6 +621,7 @@ MP4
 - **工程规范**：一句话是「质量靠门禁，不靠自觉」。可讲：ktlint（`.editorconfig` 与 IDE 共用）+ detekt 白名单式规则（阈值有理由，`maxIssues = 0`）+ `scripts/check.sh` 一键门禁 + CI 同口径；不为了变绿放宽阈值。
 - **证据纪律**：一句话是「没有执行证据就不说完成」。可讲：`Reasoning ≠ Evidence`，证据优先级（实际测试 > 构建 > 运行时复现 > 静态分析 > 推理）；未真机就写「未真机验证 + 剩余风险」；性能只认同设备同素材同口径。
 - **AI 协作**：一句话是「把上下文、流程、验证三件事制度化」。可讲：`.ai/` 工作流——项目画像（`project-profile.yml`）+ 项目事实层（`module-map` / `key-classes` / `api-contracts` / `conventions`）+ 任务分流（Simple / Normal / Complex）+ 角色门禁（测试签收 / 安全 / 性能）+ OpenSpec 规格（requirements → design → tasks → test-plan → review）+ stop conditions（新依赖 / 新权限 / 公共契约变更先上报）。
+- **架构与模块化**：一句话是「先包后模块，边界有事实依据再物理化」。可讲：M1/M2 单模块按媒体域分包（包即边界）→ M3 边界稳定后 build-logic 约定插件 + `:core:*` 基础库 + `:feature:*` 能力模块（依赖单向 `app → feature → core`，feature 互不依赖，`core:model` 纯 JVM）；为什么暂不上 Hilt（手工组合根够用）；为什么不拆 `api`/`impl`（无独立发布需求）；用 Konsist 把依赖规则变成测试；迁移分阶段、每阶段门禁不降（§19）。
 - **AI 不可信清单**（能主动说出这些，面试里是加分项）：JNI 引用跨线程有效性、Buffer 有效期与所有权、YUV stride 计算、PTS / DTS 与 EOS、锁与回调顺序、设备编解码能力、Native 是否真的更快、第三方库许可证。
 - **排障方法**：定现象与口径 → 定位层级（容器 → 编解码 → 时间戳 → 渲染 / UI）→ 最小复现 → 修复 + 回归测试 → 写 `docs/notes/` 留档（可复述的案例 = 面试素材）。
 
@@ -615,6 +637,7 @@ MP4
 - 实现图片解码与效果管线（`ImageDecoder` / `inSampleSize` / EXIF / 自定义 `GlEffect`），4K 图输入峰值内存 `<Z>` MB 且无 OOM。
 - 设计时间线模型 `Clip` / `Timeline` + 纯函数 reducer，覆盖增删改排序与草稿恢复，单测 `<n>` 例。
 - 建立工程质量门禁：ktlint + detekt（白名单阈值）+ 一键 `check.sh` + GitHub Actions，主分支 0 告警；引入 AI 协作规范（`.ai/` 工作流 + stop conditions + 证据纪律）。
+- 按媒体域解耦为多模块：`build-logic` 约定插件 + `core:*` 基础库（纯 JVM 模型 `core:model`、图像 `core:image`、导出引擎 `core:media` 等）+ `feature:*` 能力模块，依赖单向 `app → feature → core`，以 Konsist 架构测试固化规则；单元测试 `<n>` 例，Roborazzi 截图基线 `<m>` 张。
 
 **演示脚本（M1–M4 完成后，5 步 2 分钟）**
 
@@ -640,6 +663,7 @@ MP4
 | NDK / JNI / C++ / CMake | 音视频 / Native | N1–N2 | 计划中 | 底层岗优先做（§16 第二行路线） |
 | FFmpeg | 音视频底层 | §7 选修 A | 未开始（诚实说未做） | 仅 JD 明确要求时做对照 spike |
 | 端侧 AI / OCR | 影像算法 | §7 选修 C | 未开始 | 非主线，不写进简历 |
+| Gradle 多模块 / 构建体系 / 架构设计 | 客户端架构 / 基础架构（兼有加分项） | §19（模块解耦 + 约定插件 + 架构测试） | 计划中（M3 阶段 0–2 落地） | 阶段 0–2：`build-logic` + `core:*` + `feature:*` + 依赖方向测试 |
 
 ### 18.7 面试前自检清单
 
@@ -652,6 +676,7 @@ MP4
 - [ ] 简历上的每个数字都能在 `docs/evidence/` 找到出处
 - [ ] 对不会的（FFmpeg / Vulkan / 端侧 AI）直接说没做过，并给出「如果要做我会怎么切入」
 - [ ] 能解释选型取舍：为什么主路径用 Media3 而不是手写 MediaCodec；什么时候才引入 FFmpeg
+- [ ] 能画出 §19 的目标模块图，讲清依赖方向、每个模块的拆分依据（≥2 消费方 / 强制边界 / 独立构建）以及为什么不拆 `api`/`impl`、为什么暂不上 Hilt
 
 ### 18.8 时间窗口与投递节奏
 
@@ -674,3 +699,103 @@ MP4
 | 画像 / 桥接维护 | `python .ai/scripts/detect_stack.py .`、`gen_bridges.py` | `project-profile.yml`、`.workbuddy/skills/` |
 
 > 说明：`.ai/project/specs/` 是运行时生成目录（当前为空）；**每完成一个里程碑，至少留一份规格 + 一份证据 + 一张面试卡**，这就是求职时能直接拿出来的「规范 + 经验」材料。
+
+---
+
+## 19. 模块解耦与架构演进（2026-12-27 调整）
+
+> 来源：用户指示「基于 MediaApp 的学习路线，划分对应的模块解耦，拆分不同能力和基础库功能，从架构设计的方向，结合 GitHub 上最新有更新和流程的第三方开源库，进行学习路线的调整」。
+> 详细设计（模块职责表、代码映射、依赖规则、迁移步骤、库选型核实出处、未决项）：[`docs/notes/architecture-modularization.md`](./notes/architecture-modularization.md)。本节是摘要 + 对 §4/§5/§6/§8/§13/§18 的调整口径。
+
+### 19.1 判断：为什么从 M3 开始拆、拆到什么程度
+
+- **时机**：M1/M2 只有播放 + 导出两块，单模块按媒体域分包够用；M3 起 **播放 / 编辑 / 导出** 三能力并存、包边界被跨能力调用穿过——此时拆模块有事实依据。
+- **原则**：**包先行、模块随后**。每拆一个 Gradle 模块必须满足其一：① ≥2 个真实消费方；② 强制边界 / 依赖方向（如 `core:model` 纯 JVM、Media3 不外泄）；③ 独立构建或隔离（`:lab:media`、`build-logic`）。否则不拆（YAGNI）。
+- **不做**：不拆 `feature:x:api`/`impl`（无多团队 / 独立发布需求）；不拆动态特性；不上 Hilt/Metro/Koin（单层装配，手工组合根够用）；不引 MockK/Mockito（fake 实现接口）。
+
+### 19.2 目标模块（分阶段到达，不是一次铺开）
+
+| 模块 | 类型 | 职责（一句话） | 引入阶段 |
+| --- | --- | --- | --- |
+| `build-logic` | composite build | 约定插件：`mediaapp.android.application` / `.library` / `.library.compose` / `.feature` / `mediaapp.jvm.library`（统一 SDK、JVM 17、ktlint、detekt） | 阶段 0 |
+| `:app` | application | 装配层：`MainActivity`、`MediaAppNavHost`、组合根、manifest / res、`src/debug/.../dev` 取证框架 | 阶段 2 收敛 |
+| `:feature:playback` | android feature | 播放：`PlaybackService` / `PlaybackConnection` / `MusicScreen` / `QueueNavigator` / `MusicFormat` | 阶段 2 |
+| `:feature:export` | android feature | 导出 UI 与状态机：`ExportController` / `ExportPanel` / `ExportUiState` / `ExportIntents` | 阶段 2 |
+| `:feature:editor` | android feature | 编辑：`EditorStore` / `EditorScreen` / 时间线列表 / 效果参数面板 | 阶段 2（M3） |
+| `:core:designsystem` | android lib | `MediaAppTheme` / 色板 / 图标 / 通用组件 | 阶段 1（可延后） |
+| `:core:model` | **JVM lib** | 纯 Kotlin：`Clip` / `Timeline` / `TimelineReducer` / `ExportRequest` / `ExportOutcome` / `ExportNaming` / `ExportErrorMessages` / `ExportFormat`（零 Android 依赖） | 阶段 1 |
+| `:core:image` | android lib | 图像解码与效果链：`ImageSourceDecoder` / `ImageGeometry` / `ImageEffects` / `EffectChainBuilder` | 阶段 1 |
+| `:core:media` | android lib | 导出引擎：`Exporter` 接口 + `Media3Exporter`（现 `ImageSequenceExporter`）+ `ExportProbe`；唯一 Transformer 适配点 | 阶段 1 |
+| `:core:sample` | android lib | 运行时示例素材：`ToneLibrary` / `TestImageLibrary`（演示与测试共用） | 阶段 1 |
+| `:core:storage` | android lib | 草稿 JSON 持久化 `DraftStore` + 目录契约（`drafts/`） | 阶段 3（M3 末–M4） |
+| `:core:audio` | android lib | `AudioProcessor`（淡入淡出 / 混音）+ PCM 参数模型 | 阶段 3（M4） |
+| `:core:testing` | lib | `FakeExporter` / `TestDispatcherRule` / 时钟抽象 / 断言辅助 | 阶段 3（M4） |
+| `:lab:media` | lab | N 轨对照（手写 MediaCodec / MediaMuxer、GL 实验页、`cpp/`）；不参与产品依赖 | 阶段 4（M5） |
+| `benchmark` | benchmark | Macrobenchmark（启动 / 页面切换）；导出基准仍走 `ScenarioRunner` | 阶段 4（M6，可选） |
+
+### 19.3 依赖方向（硬规则，由 Konsist 架构测试固化）
+
+```text
+:app → :feature:* → :core:*（model / image / media / designsystem / sample / storage / audio）
+禁止：core ↛ feature / app；feature:A ↛ feature:B；core:model 出现 android.* / androidx.*；
+      Media3 类型出现在 core:media / core:image / core:audio / feature:playback 之外；lab ↛ core:media
+跨能力协作：经 core:model 的数据契约 + :app 组合根回调，不引入事件总线 / 服务定位器。
+```
+
+### 19.4 迁移阶段时间线（与 §13 对齐）
+
+| 阶段 | 周次 | 动作 | 验收 | 可裁剪 |
+| --- | --- | --- | --- | --- |
+| 0 构建层 | 第 9 周（0.5–1 天） | `build-logic` 约定插件 + settings `includeBuild` + `:app` 切换；配置缓存 `problems=fail` 仍过 | `check.sh` 绿；APK 行为/大小不变 | 否 |
+| 1 基础库 | 第 9 周（1–2 天） | `:core:model`（纯 JVM，先迁纯函数 + 单测）→ `:core:sample` → `:core:image` → `:core:media` → `:core:designsystem` | 模块 `test`/`testDebugUnitTest` 全绿；单测 49 不降；`core:model` 无 `android.` import | 否（`designsystem` 可延后） |
+| 2 能力模块 + 导航 | 第 10 周（2–3 天） | `:feature:playback` / `:export` / `:editor` + 导航（默认方案 A：`enum + when`；方案 B Navigation 3 需确认）+ `:app` 只留装配 | M1/M2 场景冒烟 + M3 三屏可切换 | 否 |
+| 3 音频 / 草稿 / 测试 | 第 13–14 周（M4） | `:core:audio`、`:core:storage`、`:core:testing` + `kotlinx-coroutines-test`（可选 Turbine） | 状态机单测（fake 替身）+ M4 验收 | `core:testing`/Turbine 可裁 |
+| 4 实验 / 基准 / 架构测试 | 第 17–20 周（M5–M6） | `:lab:media`、`benchmark`（可选）、Konsist 全量接入 `check.sh`、Roborazzi 基线（可选） | 依赖规则自动挡回归；lab 不进产品 | 可裁（面试加分） |
+
+**裁剪规则**：模块化是可维护性投资、不是里程碑验收项；功能验收与迁移冲突时先保功能验收，迁移顺延到缓冲周（第 12、16 周）；但阶段 0/1/2 不允许半途停（半模块化的构建最糟）。
+
+### 19.5 第三方库选型（2026-12-27 核实，完整版见笔记 §6）
+
+| 库 / 工具 | 状态 | 最新核实（2026-12-27） | 引入时机 | 一句话理由 |
+| --- | --- | --- | --- | --- |
+| `build-logic` 约定插件（自写） | 必做 | 随 AGP API（无独立版本） | 阶段 0 | NiA 范式；模块脚本只剩依赖声明 |
+| Navigation 3 | 暂不引入（已决定，§19.7 #1） | 稳定 1.2.2（2026-11/12）；1.0.0 稳定于 2025-11-19 | 后续可选（M3 用 `enum + when`） | Compose-first；但需 Compose 1.10+（现 BOM 2024.10.00），升级要单独立项 |
+| kotlinx-serialization | 计划 | 1.13.0（2026-11-11，基于 Kotlin 2.4.10） | 阶段 3（`:core:storage`） | 草稿 JSON；**须选与 Kotlin 2.2.0 兼容的旧代版本** |
+| kotlinx-coroutines-test | 计划 | 同 coroutines 1.9.0（最新稳定 1.11.0，2026-05-08） | 阶段 3 | 状态机单测（注入 TestDispatcher） |
+| Turbine | 可选 | 本轮未核实版本 | 阶段 3 | `StateFlow` 序列断言；手写够用则不引 |
+| Konsist | 计划 | 未核实直接版本（第三方规则库引 0.17.3） | 阶段 1 之后 | 把依赖规则写成测试进 `check.sh` |
+| Roborazzi（+ Robolectric） | 计划 | 1.82.0（2026-12-13）；1.56.0 起兼容 AGP 9 | 阶段 2/3 后 | JVM 截图回归（`ExportPanel` 五态、编辑页）；golden PNG 入库已获例外（<10 张，§19.7 #4） |
+| Media3 `test-utils` / `inspector` | 可选 | 1.11 新增模块（1.11.2 于 2026-12-21） | M6 | 播放器测试与轨道检查 |
+| Macrobenchmark | 可选 | 未核实版本 | M6 | 启动 / 滑动基线（测不到后台导出） |
+| Hilt / Metro / Koin | 暂不选 | KSP 2.3.15 要求 KGP 2.2.10+（本仓 2.2.0）；Metro 未核实 | 触发条件满足再评估 | 单层装配手工组合根够用 |
+| Media3 1.11.1 → 1.11.2 / 1.12 | 另立项 | 1.11.2（2026-12-21）；1.12.0-rc01（2026-11-25）将 minSdk 提至 24 | 需确认 | 现有 `addListener` + `onCompleted/onError` 已在新 API 上；升 1.12 要先定 minSdk 23→24 |
+
+### 19.6 学习路线调整对照（改了什么 + 新增学什么）
+
+| 位置 | 调整 |
+| --- | --- |
+| §4 技术选型 | 「单模块 `:app` 起步」→「单模块 → 分阶段模块化」；新增 5 行选型（约定插件 / 包先行不拆 api-impl / 手工 DI / test-double + Roborazzi + Konsist / 导航暂不引）；新增依赖说明表追加 8 行（状态：候选 / 计划 / 可选） |
+| §5 M3–M6 | 每个里程碑追加「工程（§19 阶段 x）」条目：M3 = 阶段 0–2（+ 草稿），M4 = 阶段 3，M5 = 阶段 4（lab），M6 = 阶段 4 收尾（benchmark / Konsist / 依赖图） |
+| §6 周节奏 | 顶部注记：第 1–8 周已过去，M3 起以 §13 第 9–20 周 + §19.4 为准 |
+| §8 门禁 | convention 插件说明 + 多模块聚合规则（JVM `test` / Android `testDebugUnitTest`）、Konsist 进 `check.sh` |
+| §13 双轨排期 | 第 9–20 周「产品主线」列插入模块化阶段动作；模块策略一段改写为分阶段方案 |
+| §18 求职 | §18.4 增「架构与模块化」讲法；§18.5 增 1 条简历 bullet；§18.6 增 Gradle 多模块 / 架构设计行；§18.7 增 1 条自检 |
+
+**新增学习知识点**（原 §9 / §11 未覆盖的工程向内容）：
+
+1. **Gradle 多模块与约定插件**：composite build（`includeBuild`）、独立 version catalog、convention plugin（`java-gradle-plugin` + `gradlePlugin {}`）、配置缓存与 Isolated Projects（禁 `allprojects/subprojects`）、AGP 9 前向注意（去掉 `kotlin.android`、`BaseExtension` → `ApplicationExtension/LibraryExtension`、`kotlinOptions` → `kotlin { compilerOptions }`、kapt → KSP）。
+2. **模块边界与架构测试**：依赖规则可执行化（Konsist），`internal` 优先与 Public Surface Registry，`api` vs `implementation`。
+3. **测试策略升级**：test-double（fake 实现 `Exporter` 接口）替代 mock；`TestDispatcher` 注入；Roborazzi + Robolectric `@GraphicsMode(NATIVE)` 的 JVM 截图回归；golden 基线的版本化。
+4. **Compose 导航**：Navigation 3（`NavKey` + `NavDisplay` + 状态驱动）与「不引导航库先枚举切换」的取舍——先理解数据流再决定是否引入。
+5. **第三方库调研方法**：版本节奏（Media3 1.11.2 / 1.12-rc、Navigation 3 1.2.x、Roborazzi 1.82、serialization 1.13）、许可证、ABI、Kotlin metadata 兼容、AGP 9 兼容，落到 §4 说明表并标注「已核实 / 未核实」。
+
+### 19.7 未决项（**2026-12-27 用户已确认第 1 / 4 / 5 项；其余待对应时点决定**）
+
+1. **导航**：**【已确认】采用方案 A**——阶段 2 用 `enum + when` 切换，不引入导航库；Navigation 3 仅在后续页面数增加 / 需要深链时另立项，且须先完成 Compose BOM 升级评估（2024.10.00 → 2026 稳定线）。
+2. **kotlinx-serialization 版本**（待阶段 3 引入时确认）：选与 Kotlin 2.2.0 metadata 兼容的旧代；或先做 Kotlin 2.2.0 → 2.2.10+ 小升级（同时满足将来 KSP 最低要求）。
+3. **Media3 1.12 的 minSdk 24**（待 1.12 stable 时确认）：暂锁 1.11.x，到 1.12 stable 再决策是否放弃 API 23。
+4. **Roborazzi golden PNG 入库**：**【已确认】接受例外**——仅测试断言基线 PNG 可入库，限定关键屏（预计 < 10 张）；媒体素材仍运行时生成。
+5. **公开 API 变更**：**【已确认】阶段 2 执行**——`ImageSequenceExporter` 改名 `Media3Exporter` 并实现 `Exporter` 接口；`ExportController` 改构造注入 `Exporter`；同步 `api-contracts.md` / `key-classes.md`。
+6. **M5 模块归属**（待 M5 立项）：相机 / 自定义渲染是否新开 `feature:capture`（默认先并入 `feature:editor`，自定义 `GlEffect` 放 `core:media`）。
+7. **`:core:sample` 长期定位**（待真实素材接入）：真实图库 / 相机输入落地后降为测试 / debug 专用（或并入 `core:testing`）。
+8. **`dev/` 中 `TransmuxScenario` 直连 `media3-transformer`**（阶段 1 落地时决定）：`:app` debug 保留依赖，或 `core:media` 暴露 `TransmuxProbe` 封装。

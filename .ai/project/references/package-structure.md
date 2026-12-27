@@ -2,6 +2,7 @@
 
 本文件规定「文件放在哪里、能被谁看见、何时共享」。它是 `architecture.md` 的落地骨架。
 策略：**Package By Feature 的单模块变体**——顶层按**媒体域**（playback / library / ui / pipeline / image / timeline / audio / camera|render / native）分包，**不是** layer-first。
+**演进（2026-12-27 规划、未执行）**：M3 起按 [`docs/practice-plan.md`](../../../docs/practice-plan.md) §19 分阶段把媒体域物理化成 Gradle 模块（`build-logic` 约定插件 → `:core:*` 基础库 → `:feature:*` 能力模块）；映射关系（哪个包去哪个模块）见 [`docs/notes/architecture-modularization.md`](../../../docs/notes/architecture-modularization.md) §4 与 `module-map.md` 的目标模块表。在阶段落地前，**本文件的分包规则仍是唯一生效口径**。
 
 ## 标准骨架（现状 + 规划）
 
@@ -55,7 +56,7 @@ app/src/test/java/com/daydreaminger/mediaapp/
 
 - 顶层包 = 媒体域（业务能力），不是技术层（不要 `data/`、`domain/`、`util/`、`manager/`、`model/` 这类顶层包）。
 - 新增顶层包前：① `docs/practice-plan.md` 已有对应里程碑；② `.ai/project/references/module-map.md` 已登记；③ 是否属于现有域（例如「淡入淡出」属 `audio/` 而非新建 `effect/`）。
-- 模块（Gradle）：只有 `:app`。拆 `:lab` / `:core:*` 是 stop condition（边界稳定后再评估）。
+- 模块（Gradle）：当前只有 `:app`。2026-12-27 用户已指示按 §19 分阶段拆模块；新建模块属 stop condition 的**已授权方向**，但必须按阶段执行、在 `module-map.md` 登记后再动；不拆 `api`/`impl`、不提前创建未到阶段的模块。
 
 ## 域内组织结构
 
@@ -119,7 +120,7 @@ app/src/test/java/com/daydreaminger/mediaapp/
 ## 自动化校验
 
 当前：无 Konsist / ArchUnit / 自定义 lint；由 **人工 review + ktlint + detekt** 把关。
-引入结构校验工具属新增依赖（stop condition）；若引入，规则至少覆盖：`ui` 不引 `androidx.media3.*`、顶层包白名单、测试与被测包同路径。
+引入结构校验工具属新增依赖（stop condition）；**2026-12-27 规划（阶段 1 后引入 Konsist，见 §19）**，规则至少覆盖：`core:*` 不依赖 `feature:*` / `:app`；`feature:*` 互不依赖；`core:model` 无 `android.*` / `androidx.*` import；Media3 只出现在 `core:media` / `core:image` / `core:audio` / `feature:playback`；`lab:*` 不依赖 `core:media`；UI 不引 `androidx.media3.*`；测试与被测包同路径。
 
 ## AI 执行契约
 

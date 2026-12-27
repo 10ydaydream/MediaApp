@@ -12,7 +12,7 @@
 - Minimum supported API: `23`（compileSdk / targetSdk `36`）
 - Primary UI stack: `Compose`（Material 3，Compose BOM 2024.10.00）
 - Architecture style: `detected:MVVM`（`detect_arch.py` 2026-12-27；UDF：StateFlow + 不可变 UiState + 回调上抛事件）；M3 若改 MVI 须先确认
-- Dependency management: `gradle/libs.versions.toml` + 独立 `app/build.gradle.kts`（不使用 AndroidToolkit convention 插件；AGP 8.11.1 / Kotlin 2.2.0 / media3 1.11.1 / JVM target 17）
+- Dependency management: `gradle/libs.versions.toml` + 独立 `app/build.gradle.kts`（不使用 AndroidToolkit convention 插件；AGP 8.11.1 / Kotlin 2.2.0 / media3 1.11.1 / JVM target 17）；**2026-12-27 规划**：M3 起自写 `build-logic` 约定插件 + 分阶段模块化（`docs/practice-plan.md` §19，当前仍为单模块 `:app`，未创建任何新模块）
 - Verification commands:
   - Unit tests: `./gradlew :app:testDebugUnitTest`
   - Lint: `./gradlew :app:ktlintCheck` + `./gradlew :app:detekt`
@@ -25,7 +25,8 @@
   - Background entry: `com.daydreaminger.mediaapp.playback.PlaybackService`（`MediaSessionService`，`foregroundServiceType="mediaPlayback"`，action `androidx.media3.session.MediaSessionService`）
   - 数据落盘: `filesDir/demo-audio/*.wav`（`ToneLibrary`）；`filesDir/test-images/*.png`（`TestImageLibrary`）；`filesDir/exports/media-export-<ts>.mp4` + `filesDir/normalized/*.png`（导出与归一化中间图）；`filesDir/reports/<scenario>.txt`（仅 debug 取证）；对外分享只经 `FileProvider`（`${applicationId}.fileprovider`，仅暴露 `exports/`）
 - Project-specific hard constraints（详见 `project-rules.md`）:
-  - 单模块 `:app`；不擅自新增 Gradle 模块 / NDK / 依赖 / 权限 / 公共 API 变更（均为 stop condition）
+  - 单模块 `:app`；不擅自新增 Gradle 模块 / NDK / 依赖 / 权限 / 公共 API 变更（均为 stop condition）。**例外**：§19 已授权的分阶段模块拆分（阶段 0–4）按方案执行并登记 `module-map.md`；阶段外模块 / 拆 `api`+`impl` 仍需确认
+  - 模块化阶段规则：`app → feature → core` 单向；`core:model` 零 Android 依赖；Media3 只出现在 `core:media` / `core:image` / `core:audio` / `feature:playback`；feature 互不依赖；不提前创建未到阶段的模块
   - 示例素材运行时生成，不往仓库塞二进制；不申请存储权限
   - 没有设备不得把「单测绿」当里程碑验收；性能结论只来自真机同设备同口径
   - 媒体 / 图像 / Native 代码必须写明所有权、线程、时间戳、stride（见 `project-rules.md` 硬约束节）
@@ -93,7 +94,7 @@ Verification:
 实现功能：{功能名}（对应 docs/practice-plan.md {M?} 里程碑）
 
 编码前：
-1. 在 `.ai/project/references/module-map.md` 确认归属包（当前只有 `:app`，按媒体域分包）。
+1. 在 `.ai/project/references/module-map.md` 确认归属包（当前只有 `:app`，按媒体域分包；2026-12-27 起有 §19 分阶段模块化规划——未到阶段不建模块，已到阶段按目标模块表落地并登记）。
 2. 声明目标包路径；新文件必须落在既有或计划中的域包内（`pipeline/`、`image/`、`timeline/`、`audio/`、`camera|render/`、`native/`）。
 3. 找到同域最接近的现有实现（如 `playback/` 的 Connection / pure object / 单测结构）。
 4. 给出短计划：文件清单（路径 + 职责 + 类型是否 `internal`）、依赖方向、测试策略；媒体 / JNI 任务先输出数据流与所有权。
